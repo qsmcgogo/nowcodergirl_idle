@@ -122,8 +122,7 @@ const Achievements = {
   getVisibleDefs(category = null) {
     return AchievementDefs.filter(def =>
       (typeof Expedition === 'undefined' ||
-        ((!def.id.startsWith('map_clear_') || def.order <= Expedition.stageCount) &&
-        (def.category !== 'skilltree' || def.id === 'expedition_talent' || this.achieved[def.id]))) &&
+        (def.category !== 'skilltree' || def.id === 'expedition_talent' || this.achieved[def.id])) &&
       (!category || def.category === category) &&
       this.isCategoryUnlocked(def.category) &&
       this.isFeatureUnlocked(def.feature) &&

@@ -91,7 +91,7 @@ const simulate = new vm.Script(`
       reincarnations.push({ paper: E.cleared, multiplier: +E.lastRebirth.multiplier.toFixed(2) });
     };
     Game.init();
-    for (let paper = 1; paper <= E.stageCount; paper++) {
+    for (let paper = 1; paper <= ExpeditionData.extension.benchmarkPapers; paper++) {
       let wall = checkPaper(paper);
       if (wall && E.rebirthCount === 1 && E.canRebirth()) {
         reincarnate();

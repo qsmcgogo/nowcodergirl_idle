@@ -4,14 +4,16 @@ const ExpeditionCombat = {
   LIMIT: 120,
   ACTION_SECONDS: 0.42,
   STRIKE_SECONDS: 0.10,
-  STAT_MIN: -0.5,
-  STAT_MAX: 1,
+  DEBUFF_SOFT_CAP: -0.5,
+  BUFF_SOFT_CAP: 1,
   DEFENSE_SCALE: 100,
 
   scale(unit, stat) {
     const sum = unit.effects.filter(effect => effect.stat === stat).reduce((total, effect) => total + effect.amount, 0);
-    const { min = this.STAT_MIN, max = this.STAT_MAX } = unit.modifierLimits?.[stat] || {};
-    return 1 + Math.min(max, Math.max(min, sum));
+    const { min = this.DEBUFF_SOFT_CAP, max = this.BUFF_SOFT_CAP } = unit.modifierSoftCaps?.[stat] || {};
+    if (sum > max) return 1 + max + Math.log1p(sum - max);
+    if (sum < min) return (1 + min) ** 2 / (1 + min + (min - sum));
+    return 1 + sum;
   },
 
   defenseFactor(defense) {

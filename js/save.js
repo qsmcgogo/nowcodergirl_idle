@@ -24,7 +24,7 @@ const Save = {
       cards: Cards.getSnapshot(),
       achievements: Achievements.getSnapshot(),
       lastUpdateTime: Game.lastUpdateTime,
-      version: 18
+      version: 20
     };
   },
 
@@ -53,6 +53,10 @@ const Save = {
     else Achievements.loadSnapshot(null);
     if (typeof Expedition !== 'undefined') {
       Expedition.loadSnapshot(data.expedition, data);
+      if ((data.version || 0) < 19) {
+        const cleared = Expedition.cleared;
+        Resources.inspiration += cleared * (Expedition.inspirationReward(1) + Expedition.inspirationReward(cleared)) / 2;
+      }
       Resources.currentActivity = null;
     }
     Challenge.loadSnapshot(data.challenge);

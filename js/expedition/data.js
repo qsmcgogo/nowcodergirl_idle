@@ -18,21 +18,21 @@ const ExpeditionRoleOverrides = {
 
 const ExpeditionData = {
   extension: {
-    maxPaper: 50,
+    benchmarkPapers: 50,
     developmentCapPaper: 10,
     statsPerPaper: [1.28, 1.20, 1.30, 1.08],
     xpPerPaper: 1.27
   },
   skills: {
-    no_ac: { name: '不许AC', power: 1.10, pattern: 'randomThree', mp: 10, cost: 8, maxLevel: 1, effect: { gauge: -20 } },
+    no_ac: { name: '不许AC', power: 1.10, powerGrowth: 0.06, pattern: 'randomThree', mp: 10, cost: 8, effect: { gauge: -20 } },
     battle_growth: { name: '越战越强', friendly: true, pattern: 'self', instant: true, cooldown: 3, cost: 10,
       effects: [{ stat: 'attack', amount: 0.10, growth: 0.01, stack: true }, { stat: 'speed', amount: 0.10, growth: 0.01, stack: true }] },
     timeout_combo: { name: '超时十连抽', power: 0.10, powerGrowth: 0.01, pattern: 'repeat', hits: 10,
       mp: 20, cost: 12, effect: { gauge: -5 }, doubleOnGaugeBreak: true },
     king_returns: { name: '勤王归来', power: 2, powerGrowth: 0.20, pattern: 'designated', mp: 50,
       cost: 16, effect: { stat: 'defense', amount: -0.20 } },
-    slash: { name: '拆题斩', power: 1.45, pattern: 'single', cooldown: 3, cost: 8, maxLevel: 5, powerGrowth: 0.08 },
-    line: { name: '并行演算', power: 0.82, pattern: 'row', cooldown: 3, cost: 10, maxLevel: 5, powerGrowth: 0.06 },
+    slash: { name: '拆题斩', power: 1.45, pattern: 'single', cooldown: 3, cost: 8, powerGrowth: 0.08 },
+    line: { name: '并行演算', power: 0.82, pattern: 'row', cooldown: 3, cost: 10, powerGrowth: 0.06 },
     column: { name: '贯列', power: 1.1, pattern: 'column', cooldown: 3 },
     pierce: { name: '对角标记', power: 0.9, pattern: 'diagonal', cooldown: 3, effectGrowth: -0.025, effect: { stat: 'defense', amount: -0.25, duration: 8 } },
     guard: { name: '同阵共守', friendly: true, pattern: 'all', cooldown: 4, effectGrowth: 0.05, effect: { stat: 'defense', amount: 0.35, duration: 8 } },
@@ -45,13 +45,14 @@ const ExpeditionData = {
   heroes: {
     coder: { name: '牛客娘', rarity: '专属', image: 'pics/learning.png', base: [16, 13, 104, 36], growth: [4, 3, 18, 1.1],
       normal: { name: '普通攻击', power: 1, powerGrowth: 0.10, cost: 6 }, mana: { max: 100, gain: 12 },
-      skills: ['battle_growth', 'king_returns', 'timeout_combo', 'no_ac'] },
+      skills: ['battle_growth', 'king_returns', 'timeout_combo', 'no_ac'],
+      skillUnlockOrder: ['no_ac', 'battle_growth', 'timeout_combo', 'king_returns'] },
     ...Object.fromEntries(Object.entries(ExpeditionRoles).flatMap(([rarity, role]) =>
       role.ids.map(id => [id, { name: id.toUpperCase(), base: role.base, growth: role.growth,
         skills: ['slash', 'line'], ...ExpeditionRoleOverrides[id], rarity }])
     ))
   },
-  recruitment: { tiers: ExpeditionRoles, duplicateShards: 10, maxStars: 10 },
+  recruitment: { tiers: ExpeditionRoles, duplicateShards: 10 },
   coreShop: { basePrice: 60, priceStep: 30 },
   coderMilestones: { 3: 10, 5: 20, 7: 30, 10: 40 },
   questions: Array.from({ length: 10 }, (_, i) => ({
@@ -78,8 +79,25 @@ const ExpeditionData = {
     { name: '递推试卷', mark: '∞', image: 'circuit', size: [3, 4], normal: [72, 54, 275, 45], boss: [100, 70, 515, 49], xp: [155, 130] },
     { name: '幂之试卷', mark: 'Ω', image: 'power_star', size: [4, 4], normal: [92, 68, 350, 48], boss: [145, 95, 930, 53], traits: ['anchored', 'invert'], xp: [205, 170] }
   ],
+  paper(stage) {
+    if (!Number.isSafeInteger(stage) || stage < 1) return null;
+    const count = this.stages.length;
+    if (stage <= count) return this.stages[stage - 1];
+    const steps = stage - count;
+    const baseline = this.extension.benchmarkPapers - count;
+    const curve = steps <= baseline ? steps : baseline + baseline * Math.log1p((steps - baseline) / baseline);
+    const base = this.stages.at(-1);
+    const theme = this.stages[steps % count];
+    const traits = [['anchored'], ['immune'], ['anchored', 'invert']][(steps - 1) % 3];
+    const scale = values => values.map((value, i) => Math.round(value * this.extension.statsPerPaper[i] ** curve));
+    return {
+      name: `进阶试卷 ${stage}`, image: theme.image, size: [4, 4],
+      normal: scale(base.normal), boss: scale(base.boss), traits,
+      xp: base.xp.map(value => Math.round(value * this.extension.xpPerPaper ** curve))
+    };
+  },
   talents: {
-    root: { name: '启程', icon: '✦', xy: [50, 82], points: 1, desc: '开放灵感与技能研习；全队攻击 +2，血量 +8' },
+    root: { name: '启程', icon: '✦', xy: [50, 82], points: 1, desc: '全队攻击 +2，血量 +8' },
     edge: { name: '锐意', icon: '◇', xy: [26, 61], parent: 'root', points: 2, desc: '全队攻击 +5' },
     guard: { name: '定阵', icon: '⬡', xy: [74, 61], parent: 'root', points: 2, desc: '全队防御 +10，血量 +15' },
     tempo: { name: '先机', icon: '»', xy: [12, 34], parent: 'edge', points: 3, desc: '全队速度 +4' },
@@ -88,18 +106,3 @@ const ExpeditionData = {
     salvage: { name: '知微', icon: '✧', xy: [50, 12], parent: 'tactics', points: 2, desc: '解锁挂机掉落演算晶核' }
   }
 };
-
-const expeditionHandmadePapers = ExpeditionData.stages.length;
-const expeditionLastPaper = ExpeditionData.stages.at(-1);
-const expeditionExtension = ExpeditionData.extension;
-for (let paper = expeditionHandmadePapers + 1; paper <= expeditionExtension.maxPaper; paper++) {
-  const steps = paper - expeditionHandmadePapers;
-  const theme = ExpeditionData.stages[steps % expeditionHandmadePapers];
-  const traits = [['anchored'], ['immune'], ['anchored', 'invert']][(steps - 1) % 3];
-  const scale = values => values.map((value, stat) => Math.round(value * expeditionExtension.statsPerPaper[stat] ** steps));
-  ExpeditionData.stages.push({
-    name: `进阶试卷 ${paper}`, image: theme.image, size: [4, 4],
-    normal: scale(expeditionLastPaper.normal), boss: scale(expeditionLastPaper.boss), traits,
-    xp: expeditionLastPaper.xp.map(value => Math.round(value * expeditionExtension.xpPerPaper ** steps))
-  });
-}

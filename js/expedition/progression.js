@@ -1,9 +1,8 @@
 const Expedition = {
   INTERVAL: 10,
   FREE_LEVEL_CAP: 10,
-  MAX_LEVEL: 30,
+  BREAKTHROUGH_CORES: { 10: 2, 20: 4, 50: 8, 100: 16 },
   FIRST_REBIRTH_STAGE: 5,
-  stageCount: ExpeditionData.stages.length,
   questionCount: ExpeditionData.questions.length,
 
   reset() {
@@ -124,7 +123,7 @@ const Expedition = {
 
   starCost(id) {
     const hero = this.heroes[id];
-    return hero && hero.stars < ExpeditionData.recruitment.maxStars ? 10 * (hero.stars + 1) : null;
+    return hero ? Math.ceil(10 * (hero.stars + 1) * 1.18 ** Math.max(0, hero.stars - 2)) : null;
   },
 
   starUp(id) {
@@ -137,10 +136,10 @@ const Expedition = {
 
   levelCost(id) {
     const level = this.heroes[id]?.level;
-    if (!level || level >= this.MAX_LEVEL) return null;
+    if (!level) return null;
     const scale = 1.21 ** (level - 1);
     return { thinking: Math.ceil(10 * scale), focus: Math.ceil(8 * scale),
-      cores: level >= this.FREE_LEVEL_CAP && level % 5 === 0 ? level / 5 : 0 };
+      cores: this.BREAKTHROUGH_CORES[level] || 0 };
   },
 
   canSpend({ thinking, focus, cores = 0, dust = 0 }) {
@@ -163,20 +162,29 @@ const Expedition = {
     return true;
   },
 
+  skillUnlockRebirth(id, skill) {
+    const role = ExpeditionData.heroes[id];
+    if (!role) return null;
+    if (skill === 'normal') return role.normal ? 1 : null;
+    const index = (role.skillUnlockOrder || role.skills).indexOf(skill);
+    return index < 0 ? null : index + 1;
+  },
+
   skillCost(id, skill) {
     const hero = this.heroes[id];
-    if (!hero) return null;
+    const required = this.skillUnlockRebirth(id, skill);
+    if (!hero || required == null || this.rebirthCount < required) return null;
     const role = ExpeditionData.heroes[id];
     const def = skill === 'normal' ? role.normal : role.skills.includes(skill) ? ExpeditionData.skills[skill] : null;
     if (!def) return null;
     const level = skill === 'normal' ? hero.normalLevel : hero.skills[skill] || 0;
-    return level >= (def.maxLevel ?? 5) ? null :
-      Math.max(1, Math.ceil((def.cost ?? 8) * (level + 1) * CardEffects.remaining('skillCost')));
+    const factor = (level + 1) * 1.35 ** Math.max(0, level - 2);
+    return Math.max(1, Math.ceil((def.cost ?? 8) * factor * CardEffects.remaining('skillCost')));
   },
 
   learnSkill(id, skill) {
     const cost = this.skillCost(id, skill);
-    if (this.isFighting() || !this.talents.root || cost == null || Resources.inspiration < cost) return false;
+    if (this.isFighting() || cost == null || Resources.inspiration < cost) return false;
     const hero = this.heroes[id];
     Resources.inspiration -= cost;
     if (skill === 'normal') {
@@ -188,7 +196,19 @@ const Expedition = {
     return true;
   },
 
-  canSetPriority(id) { return !!this.talents.tactics && (this.heroes[id]?.bond || 0) >= 2; },
+  familiarity(id) {
+    let xp = this.heroes[id]?.bond || 0;
+    let level = 0;
+    let next = 2;
+    while (xp >= next) {
+      xp -= next;
+      level++;
+      next = Math.ceil(2 * 1.25 ** level);
+    }
+    return { level, xp, next, multiplier: 1 + level / 100 };
+  },
+
+  canSetPriority(id) { return !!this.talents.tactics && this.familiarity(id).level >= 2; },
 
   setPriority(id, priority) {
     const available = Object.keys(this.heroes[id]?.skills || {});
@@ -254,20 +274,22 @@ const Expedition = {
     const [atk, defn, health, act] = def.base.map((base, i) => base + def.growth[i] * (hero.level - 1));
     const stars = 1.05 ** hero.stars;
     const rebirth = this.lastRebirth?.multiplier || 1;
+    const bond = this.familiarity(id);
     const breakdown = {
       attack: { base: atk, gear: gear.attack, tech: (t.root ? 2 : 0) + (t.edge ? 5 : 0), flat: bonuses.atkFlat || 0,
         percent: 1 + (bonuses.atkPercent || 0) / 100, stars, rebirth },
       hp: { base: health, gear: gear.hp, tech: (t.root ? 8 : 0) + (t.guard ? 15 : 0) + (t.resolve ? 30 : 0), flat: bonuses.hpFlat || 0,
-        percent: 1 + (bonuses.hpPercent || 0) / 100, stars, rebirth }
+        percent: 1 + (bonuses.hpPercent || 0) / 100, stars, rebirth },
+      defense: { base: defn, gear: gear.defense, tech: t.guard ? 10 : 0, flat: bonuses.defenseFlat || 0, stars },
+      speed: { base: act, gear: gear.speed, tech: t.tempo ? 4 : 0, percent: 1 + (bonuses.battleSpeed || 0) / 100, stars }
     };
-    const total = ({ base, gear, tech, flat, percent }) => (base + gear + tech + flat) * percent * stars * rebirth;
-    const attack = total(breakdown.attack), hp = total(breakdown.hp);
-    const defense = defn + gear.defense + (t.guard ? 10 : 0) + (bonuses.defenseFlat || 0);
-    const speed = (act + gear.speed + (t.tempo ? 4 : 0)) * (1 + (bonuses.battleSpeed || 0) / 100);
+    const total = ({ base, gear, tech, flat = 0, percent = 1, stars, rebirth = 1 }) =>
+      (base + gear + tech + flat) * percent * stars * rebirth * bond.multiplier;
     const priority = this.canSetPriority(id) && Array.isArray(hero.priority) ? hero.priority : def.skills;
     const normalPower = (def.normal?.power ?? 1) + (hero.normalLevel - 1) * (def.normal?.powerGrowth || 0);
-    return { heroId: id, name: def.name, image: def.image, rarity: def.rarity, slot, attack, defense: defense * stars, hp,
-      speed: speed * stars, perks: bonuses, breakdown, modifierLimits: def.modifierLimits,
+    return { heroId: id, name: def.name, image: def.image, rarity: def.rarity, slot,
+      attack: total(breakdown.attack), defense: total(breakdown.defense), hp: total(breakdown.hp), speed: total(breakdown.speed),
+      perks: bonuses, breakdown, bond, modifierSoftCaps: def.modifierSoftCaps,
       normalPower, maxMp: def.mana?.max, mpGain: def.mana?.gain,
       skills: priority.filter(key => hero.skills[key] > 0).map(key => {
         const skill = ExpeditionData.skills[key];
@@ -283,9 +305,10 @@ const Expedition = {
   },
 
   canSelectPaper(stage) {
-    return Number.isInteger(stage) && stage >= 1 && stage <= this.stageCount &&
-      stage <= this.cleared + 1 && (stage <= this.FIRST_REBIRTH_STAGE || this.rebirthCount > 0);
+    return Number.isSafeInteger(stage) && stage >= 1 && stage <= this.lastOpenPaper();
   },
+
+  lastOpenPaper() { return this.rebirthCount ? this.cleared + 1 : Math.min(this.FIRST_REBIRTH_STAGE, this.cleared + 1); },
 
   nextQuestion(stage) {
     return Math.min(this.questionCount, (this.paperProgress[stage] || 0) + 1);
@@ -304,7 +327,7 @@ const Expedition = {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 0x100000000;
     };
-    const def = ExpeditionData.stages[stage - 1];
+    const def = ExpeditionData.paper(stage);
     const wave = ExpeditionData.questions[question - 1];
     const min = Math.min(wave.maxEnemies, def.size[0]);
     const max = Math.min(wave.maxEnemies, def.size[1]);
@@ -351,6 +374,8 @@ const Expedition = {
     return true;
   },
 
+  inspirationReward(stage) { return 4 + stage; },
+
   finishVictory(battle) {
     if (!this.canSelectQuestion(battle.stage, battle.question)) return;
     if (battle.question > (this.paperProgress[battle.stage] || 0)) {
@@ -368,12 +393,14 @@ const Expedition = {
     this.cleared = battle.stage;
     Challenge.startDefaultIdle();
     battle.firstClear = true;
+    battle.inspirationAwarded = this.inspirationReward(this.cleared);
+    Resources.inspiration += battle.inspirationAwarded;
     battle.gearAwarded = ExpeditionGear.clearReward(this.cleared);
     this.addGear(battle.gearAwarded);
-    const stage = ExpeditionData.stages[this.cleared - 1];
+    const stage = ExpeditionData.paper(this.cleared);
     this.addTraining(stage.xp, 2);
     if (this.cleared >= 2) Resources.addAnswerTickets(1);
-    this.heroes.coder.shards += ExpeditionData.coderMilestones[this.cleared] || 0;
+    this.heroes.coder.shards += ExpeditionData.coderMilestones[this.cleared] || (this.cleared > 10 && this.cleared % 5 === 0 ? 40 : 0);
   },
 
   addTraining([thinking, focus], count) {
@@ -388,18 +415,18 @@ const Expedition = {
     const cycles = Math.floor((this.farmElapsed + 1e-8) / this.INTERVAL);
     if (!cycles) return 0;
     this.farmElapsed = Math.max(0, this.farmElapsed - cycles * this.INTERVAL);
-    const base = ExpeditionData.stages[stage - 1].xp;
-    const drops = { cores: 0, cards: 0, inspiration: 0, thinking: 0, focus: 0, equipment: {} };
+    const base = ExpeditionData.paper(stage).xp;
+    const drops = { cores: 0, cards: 0, thinking: 0, focus: 0, equipment: {} };
     const varied = amount => {
       const spread = Math.floor(amount * 0.2);
       return amount - spread + Math.floor(rng() * (2 * spread + 1));
     };
+    const rollCount = expected => Math.floor(expected) + (rng() < expected % 1 ? 1 : 0);
     for (let i = 0; i < cycles; i++) {
       drops.thinking += varied(base[0]);
       drops.focus += varied(base[1]);
-      if (this.talents.root && rng() < 0.18) drops.inspiration += 2 + Math.floor(stage / 2);
-      if (rng() < 0.045 + stage * 0.003) drops.cards++;
-      if (this.salvageUnlocked && rng() < Math.min(1, 0.15 + stage * 0.02)) drops.cores++;
+      drops.cards += rollCount(0.045 + stage * 0.003);
+      if (this.salvageUnlocked) drops.cores += rollCount(0.15 + stage * 0.02);
       const gear = ExpeditionGear.roll(stage, rng);
       if (gear) {
         this.addGear(gear);
@@ -407,7 +434,6 @@ const Expedition = {
       }
     }
     this.addTraining([drops.thinking, drops.focus], 1);
-    Resources.inspiration += drops.inspiration;
     if (drops.cards) Cards.addCard('number_candy', drops.cards);
     this.cores += drops.cores;
     this.lastDrop = drops;
@@ -433,7 +459,7 @@ const Expedition = {
     const research = Object.keys(this.talents).length;
     const multiplier = Math.log2(2 + training) * Math.log2(2 + research);
     return { training, research, multiplier, dust: Math.max(2, Math.floor(multiplier)),
-      required: this.rebirthCount ? Math.min(26, 8 + 2 * this.rebirthCount) : 0 };
+      required: this.rebirthCount ? Math.ceil(10 * 1.22 ** (this.rebirthCount - 1)) : 0 };
   },
 
   canRebirth() { const p = this.rebirthPreview(); return this.isRebirthOpen() && !this.isFighting() && p.training >= p.required; },
@@ -448,7 +474,6 @@ const Expedition = {
     Resources.addRebirthDust(preview.dust);
     Resources.thinkingPower = 0;
     Resources.focusPower = 0;
-    Resources.inspiration = 0;
     this.cores = 0;
     this.corePurchases = 0;
     Object.values(this.heroes).forEach(hero => { hero.level = 1; });
@@ -466,7 +491,10 @@ const Expedition = {
 
   loadSnapshot(snapshot, legacy = {}) {
     this.reset();
-    const n = (value, max = Number.MAX_SAFE_INTEGER) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
+    const n = (value, max = Number.MAX_SAFE_INTEGER) => {
+      const num = Number(value);
+      return Number.isFinite(num) ? Math.max(0, Math.min(max, Math.floor(num))) : 0;
+    };
     if (!snapshot) {
       Resources.inspiration = 0;
       this.cleared = n(legacy.exam?.completed?.filter(row => row?.length === 20 && row.every(Boolean)).length, 5);
@@ -483,7 +511,7 @@ const Expedition = {
         .reduce((sum, [stage, shards]) => sum + (Number(stage) <= this.cleared ? shards : 0), 0);
       return;
     }
-    this.cleared = n(snapshot.cleared, this.stageCount);
+    this.cleared = n(snapshot.cleared);
     if (snapshot.gearBag) {
       for (const id of Object.keys(ExpeditionGear.defs)) {
         const count = n(snapshot.gearBag[id]);
@@ -503,29 +531,31 @@ const Expedition = {
       ? [...new Set(snapshot.claimedBossTickets.filter(stage => Number.isInteger(stage) && stage >= 1 && stage <= this.cleared))]
       : Array.from({ length: this.cleared }, (_, i) => i + 1);
     if (snapshot.encounterSeed != null) this.encounterSeed = n(snapshot.encounterSeed, 0xffffffff);
-    for (let stage = 1; stage <= Math.min(this.cleared + 1, this.stageCount); stage++) {
-      const progress = this.claimedBossTickets.includes(stage)
-        ? this.questionCount : n(snapshot.paperProgress?.[stage], this.questionCount - 1);
-      if (progress) this.paperProgress[stage] = progress;
+    this.claimedBossTickets.forEach(stage => { this.paperProgress[stage] = this.questionCount; });
+    for (const [key, value] of Object.entries(snapshot.paperProgress || {})) {
+      const stage = Number(key);
+      const progress = n(value, this.questionCount - 1);
+      if (this.canSelectPaper(stage) && progress && !this.paperProgress[stage]) this.paperProgress[stage] = progress;
     }
     this.cores = n(snapshot.cores);
     this.salvageUnlocked = !!snapshot.salvageUnlocked && this.rebirthCount > 0;
-    this.lastRebirth = this.rebirthCount ? { multiplier: Math.max(1, Math.min(100, Number(snapshot.lastRebirth?.multiplier) || 1)) } : null;
+    const multiplier = Number(snapshot.lastRebirth?.multiplier);
+    this.lastRebirth = this.rebirthCount ? { multiplier: Number.isFinite(multiplier) ? Math.max(1, multiplier) : 1 } : null;
     for (const [id, def] of Object.entries(ExpeditionData.heroes)) {
       const saved = snapshot.heroes?.[id];
       if (!saved && id !== 'coder') continue;
       const oldKeys = id === 'coder' ? { no_ac: 'slash', timeout_combo: 'line' } : {};
       const savedLevel = key => saved?.skills?.[key] ?? saved?.skills?.[oldKeys[key]];
       const skills = Object.fromEntries(def.skills.filter(key => n(savedLevel(key)) > 0)
-        .map(key => [key, n(savedLevel(key), ExpeditionData.skills[key].maxLevel ?? 5)]));
+        .map(key => [key, n(savedLevel(key))]));
       const migratedPriority = saved?.priority?.map?.(key => Object.keys(oldKeys).find(id => oldKeys[id] === key) || key);
       const equipment = Object.fromEntries(Object.keys(ExpeditionGear.slots).flatMap(slot => {
         const item = saved?.equipment?.[slot];
         return ExpeditionGear.fits(slot, item) ? [[slot, item]] : [];
       }));
-      this.heroes[id] = { level: Math.max(1, n(saved?.level, this.MAX_LEVEL)), bond: n(saved?.bond), skills,
-        stars: n(saved?.stars, ExpeditionData.recruitment.maxStars), shards: n(saved?.shards),
-        normalLevel: Math.max(1, n(saved?.normalLevel ?? (id === 'coder' ? saved?.skills?.slash : 1), def.normal?.maxLevel ?? 5)), equipment,
+      this.heroes[id] = { level: Math.max(1, n(saved?.level)), bond: n(saved?.bond), skills,
+        stars: n(saved?.stars), shards: n(saved?.shards),
+        normalLevel: Math.max(1, n(saved?.normalLevel ?? (id === 'coder' ? saved?.skills?.slash : 1))), equipment,
         priority: Array.isArray(migratedPriority) ? [...new Set(migratedPriority.filter(key => def.skills.includes(key)))] : null };
     }
     const used = new Set();

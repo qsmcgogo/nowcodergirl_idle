@@ -1,4 +1,5 @@
 const ExpeditionUi = {
+  statLabels: { attack: '攻击', defense: '防御', hp: '血量', speed: '速度' },
   el(id) { return document.getElementById(id); },
   fmt(value) { return Utils.formatNumber(value); },
   set(id, value) {
@@ -12,8 +13,7 @@ const ExpeditionUi = {
     node.innerHTML = html;
   },
   reset() {
-    this.stage = Math.min(Expedition.stageCount, Expedition.cleared + 1);
-    if (!Expedition.rebirthCount) this.stage = Math.min(5, this.stage);
+    this.stage = Expedition.lastOpenPaper();
     this.question = Expedition.nextQuestion(this.stage);
     this.hero = 'coder';
     this.dragSlot = null;
@@ -36,7 +36,7 @@ const ExpeditionUi = {
       ['campaign-ticket-count', r.answerTickets, 'expedition-ticket-row', r.isCampaignUnlocked()],
       ['expedition-recruit-tickets', e.recruitTickets, 'expedition-recruit-row', e.isRecruitmentOpen()],
       ['rebirth-dust-owned', r.rebirthDust, 'expedition-dust-row', e.rebirthCount > 0],
-      ['inspiration-power', r.inspiration, 'expedition-inspiration-row', !!e.talents.root],
+      ['inspiration-power', r.inspiration, 'expedition-inspiration-row', e.rebirthCount > 0],
       ['expedition-cores', e.cores, 'expedition-core-row', e.salvageUnlocked || e.cores > 0]
     ];
     rows.forEach(([id, value, row, visible]) => {
@@ -45,13 +45,13 @@ const ExpeditionUi = {
     });
     this.el('expedition-farm').hidden = !e.cleared;
     if (!e.cleared) return;
-    const farm = ExpeditionData.stages[e.cleared - 1];
+    const farm = ExpeditionData.paper(e.cleared);
     this.set('expedition-farm-stage', farm.name);
     this.el('expedition-farm-progress').value = e.farmElapsed;
     const drop = e.lastDrop;
     const resources = drop ? `思维 +${this.fmt(drop.thinking)} · 专注 +${this.fmt(drop.focus)}` : '';
     this.set('expedition-farm-yield', e.isFighting() ? '战斗中暂停' : resources || '每 10 秒结算');
-    this.set('expedition-farm-drop', [drop?.inspiration && `灵感 +${drop.inspiration}`,
+    this.set('expedition-farm-drop', [
       drop?.cards && `数字软糖 +${drop.cards}`, drop?.cores && `演算晶核 +${drop.cores}`,
       ...Object.entries(drop?.equipment || {}).map(([id, count]) => `${ExpeditionGear.defs[id].name} +${count}`)].filter(Boolean).join(' · '));
   },
@@ -89,10 +89,13 @@ const ExpeditionUi = {
   updateRoute() {
     const e = Expedition;
     const paper = this.el('expedition-paper');
-    const papers = ExpeditionData.stages.filter((_, i) => e.canSelectPaper(i + 1));
-    this.replace('paper', paper, papers.map((def, i) =>
-      `<option value="${i + 1}">${i + 1}. ${def.name}</option>`).join(''));
-    paper.hidden = papers.length < 2;
+    const last = e.lastOpenPaper();
+    const low = last <= 100 ? 1 : Math.max(1, this.stage - 20);
+    const high = last <= 100 ? last : Math.min(last, this.stage + 20);
+    const ids = [...new Set([1, ...Array.from({ length: high - low + 1 }, (_, i) => low + i), last])];
+    this.replace('paper', paper, ids.map(id =>
+      `<option value="${id}">${id}. ${ExpeditionData.paper(id).name}</option>`).join(''));
+    paper.hidden = last < 2;
     paper.disabled = e.isFighting();
     paper.value = this.stage;
     const route = ExpeditionData.questions.map((question, index) => {
@@ -207,7 +210,7 @@ const ExpeditionUi = {
 
   updateBattle() {
     const e = Expedition;
-    const stage = ExpeditionData.stages[this.stage - 1];
+    const stage = ExpeditionData.paper(this.stage);
     const battle = e.battle?.stage === this.stage && e.battle.question === this.question ? e.battle : null;
     const preview = e.previewEnemies(this.stage, this.question);
     const active = e.isFighting();
@@ -222,6 +225,7 @@ const ExpeditionUi = {
     const prefix = settled && settled !== battle ? `第 ${settled.question} 题` : '';
     this.set('expedition-start', this.question <= (e.paperProgress[this.stage] || 0) ? '再战' : '挑战');
     const winnings = result === 'win' ? [prefix + '胜利', settled.ticketAwarded && '角色招募券 +1',
+      settled.inspirationAwarded && `灵感 +${settled.inspirationAwarded}`,
       settled.gearAwarded && ExpeditionGear.defs[settled.gearAwarded].name + ' +1'].filter(Boolean).join(' · ') : '';
     this.set('expedition-status', result === 'win' ? winnings :
       result === 'loss' ? prefix + '战败' : result === 'retreat' ? '已撤退' :
@@ -262,7 +266,7 @@ const ExpeditionUi = {
   },
 
   costText(cost) {
-    return cost ? [`思维 ${cost.thinking}`, `专注 ${cost.focus}`, cost.cores && `晶核 ${cost.cores}`, cost.dust && `星尘 ${cost.dust}`].filter(Boolean).join(' · ') : '已满级';
+    return cost ? [`思维 ${this.fmt(cost.thinking)}`, `专注 ${this.fmt(cost.focus)}`, cost.cores && `晶核 ${cost.cores}`].filter(Boolean).join(' · ') : '';
   },
 
   gearSlots(hero, busy) {
@@ -283,7 +287,7 @@ const ExpeditionUi = {
     const step = Math.max(0, level - 1);
     const power = (base, delta) => Math.round((base + delta * step) * 100) + '%';
     switch (key) {
-      case 'no_ac': return '随机 3 敌 · 110% 伤害 · ACT −20%';
+      case 'no_ac': return `随机 3 敌 · ${power(1.10, 0.06)} 伤害 · ACT −20%`;
       case 'battle_growth': return `自身攻击、速度 +${power(0.10, 0.01)} · 不耗 ACT`;
       case 'timeout_combo': return `10 段 × ${power(0.10, 0.01)} · 每段 ACT −5% · 归零翻倍`;
       case 'king_returns': return `指定目标 · ${power(2, 0.20)} 伤害 · 防御 −20%`;
@@ -306,32 +310,40 @@ const ExpeditionUi = {
         ${this.portrait(item)}<span>${item.name}</span></button>`;
     }).join('');
     const tabs = Object.keys(e.heroes).map(member => `<button type="button" data-hero="${member}" aria-pressed="${member === id}">${ExpeditionData.heroes[member].name}</button>`).join('');
-    const skillRows = !e.talents.root ? '' : [...priority, ...def.skills.filter(key => !priority.includes(key))].map((key, i) => {
+    const studyOrder = def.skillUnlockOrder || def.skills;
+    const skillRows = !e.rebirthCount ? '' : [...priority, ...studyOrder.filter(key => !priority.includes(key))].map((key, i) => {
       const skill = ExpeditionData.skills[key], on = priority.includes(key);
       const disabled = busy ? 'disabled' : '';
       const level = hero.skills[key] || 0, skillCost = e.skillCost(id, key);
+      const unlock = e.skillUnlockRebirth(id, key);
+      const locked = e.rebirthCount < unlock;
       const details = [this.skillSummary(key, level), skill.mp && `${skill.mp} MP`, skill.cooldown && `冷却 ${skill.cooldown} 回合`].filter(Boolean).join(' · ');
       return `<div><strong>${skill.name}${level ? ' Lv.' + level : ''}</strong><small>${details}</small>
-        <button type="button" data-skill-learn="${key}" ${busy || skillCost == null || Resources.inspiration < skillCost ? 'disabled' : ''}>${skillCost == null ? '已满级' : (level ? '升技' : '学习') + ' · 灵感 ' + skillCost}</button>
+        <button type="button" data-skill-learn="${key}" ${busy || skillCost == null || Resources.inspiration < skillCost ? 'disabled' : ''}>${locked ? `转生 ${unlock} 次解锁` : (level ? '升技' : '学习') + ' · 灵感 ' + this.fmt(skillCost)}</button>
         ${tactics && level ? `<button type="button" data-priority="${key}" aria-label="提高${skill.name}优先级" ${!on || !i ? 'disabled' : disabled}>↑</button>
         <button type="button" data-toggle-skill="${key}" aria-pressed="${on}" ${disabled}>${on ? '启用' : '禁用'}</button>` : ''}</div>`;
     }).join('');
     const normalCost = e.skillCost(id, 'normal');
     const normal = `<div><strong>普通攻击${def.normal ? ' Lv.' + hero.normalLevel : ''}</strong><small>单体 · ${Math.round(stats.normalPower * 100)}%</small>
-      ${def.normal && e.talents.root ? `<button type="button" data-skill-learn="normal" ${busy || normalCost == null || Resources.inspiration < normalCost ? 'disabled' : ''}>${normalCost == null ? '已满级' : '升技 · 灵感 ' + normalCost}</button>` : ''}</div>`;
+      ${def.normal && e.rebirthCount ? `<button type="button" data-skill-learn="normal" ${busy || normalCost == null || Resources.inspiration < normalCost ? 'disabled' : ''}>升技 · 灵感 ${this.fmt(normalCost)}</button>` : ''}</div>`;
     const html = `<div class="roster-layout">
       <section class="formation-panel"><h2>阵位</h2><div class="formation-grid">${slots}</div></section>
       <section class="hero-panel"><div class="hero-tabs">${tabs}</div>
         <div class="hero-lead">${this.portrait(def)}<div><h2>${def.name}</h2><span>${def.rarity} · Lv.${hero.level} · ★${hero.stars}</span></div></div>
-        <dl class="hero-stats">${[['攻击','attack'],['防御','defense'],['血量','hp'],['速度','speed']].map(([name, key]) => {
+        <dl class="hero-stats">${Object.entries(this.statLabels).map(([key, name]) => {
           const value = this.fmt(stats[key]);
-          return `<div><dt>${name}</dt><dd>${stats.breakdown[key] ? `<button type="button" data-stat="${key}">${value}</button>` : value}</dd></div>`;
+          return `<div><dt>${name}</dt><dd><button type="button" data-stat="${key}" aria-label="查看${name}公式，当前 ${value}">${value}</button></dd></div>`;
         }).join('')}</dl>
         <div class="hero-action"><span>${this.costText(cost)}</span><button type="button" data-train class="expedition-primary" ${busy || !cost || !e.canSpend(cost) ? 'disabled' : ''}>升级</button></div>
         <div class="hero-action"><span title="${id === 'coder' ? '试卷里程碑奖励，不入招募池' : '招募重复角色获得'}">碎片 ${hero.shards}${shards ? ' / ' + shards : ''}</span>
           <button type="button" data-star ${busy || !shards || hero.shards < shards ? 'disabled' : ''}>升星</button></div>
         ${this.gearSlots(hero, busy)}
-        <div class="hero-skills"><h3>技能 <small>熟悉度 ${hero.bond}${tactics ? '' : ' / 2'}</small></h3>${normal}${skillRows}</div>
+        <div class="hero-familiarity" title="每级增加 1% 全属性，熟悉度 2 级后可配置战术">
+          <label for="hero-familiarity-progress">熟悉度 Lv.${stats.bond.level}</label>
+          <progress id="hero-familiarity-progress" value="${stats.bond.xp}" max="${stats.bond.next}"></progress>
+          <small>${stats.bond.xp}/${stats.bond.next} · 四维 +${stats.bond.level}%</small>
+        </div>
+        <div class="hero-skills"><h3>技能</h3>${normal}${skillRows}</div>
       </section></div>`;
     this.replace('roster', this.el('expedition-roster'), html);
   },
@@ -403,11 +415,22 @@ const ExpeditionUi = {
     const unit = Expedition.heroUnit(this.hero, 0);
     const part = unit.breakdown[stat];
     if (!part) return;
-    this.set('combat-formula-title', stat === 'attack' ? '攻击' : '血量');
+    this.set('combat-formula-title', this.statLabels[stat]);
     this.set('combat-formula-total', this.fmt(unit[stat]));
-    const rows = [['等级基础', this.fmt(part.base)], ['装备', '+' + this.fmt(part.gear)], ['科技', '+' + this.fmt(part.tech)],
-      ['卡片固定值', '+' + this.fmt(part.flat)], ['卡片乘区', '×' + part.percent.toFixed(2)],
-      ['星级', '×' + part.stars.toFixed(3)], ['转生', '×' + part.rebirth.toFixed(2)]];
+    const mult = value => '×' + Number(value.toFixed(5));
+    const rows = [['等级基础', this.fmt(part.base)], ['装备', '+' + this.fmt(part.gear)], ['科技', '+' + this.fmt(part.tech)]];
+    if (part.flat != null) rows.push(['卡片固定值', '+' + this.fmt(part.flat)]);
+    if (part.percent != null) rows.push(['卡片乘区', mult(part.percent)]);
+    rows.push(['星级', mult(part.stars)]);
+    if (part.rebirth != null) rows.push(['转生', mult(part.rebirth)]);
+    rows.push(['熟悉度', mult(unit.bond.multiplier)]);
+    if (stat === 'defense') {
+      const scale = ExpeditionCombat.DEFENSE_SCALE;
+      const reduction = 1 - ExpeditionCombat.defenseFactor(unit.defense);
+      rows.push(['所受伤害系数', `${scale} ÷ (${scale} + 防御)`], ['防御减伤', `${(reduction * 100).toFixed(2)}%`]);
+    } else if (stat === 'speed') {
+      rows.push(['走条时每秒 ACT', '自身速度 ÷ 场上最快速度 × 100%']);
+    }
     this.el('combat-formula-rows').innerHTML = rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join('');
     this.el('modal-combat-formula').classList.remove('hidden');
   },

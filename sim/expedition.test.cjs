@@ -58,10 +58,10 @@ run(`
   tagged.traits = ['invert'];
   C.applyEffect(race, source, tagged, { stat:'attack', amount:-1.4, duration:8 }, 'a');
 `);
-close(run('C.scale(tagged, "attack")'), 2);
+close(run('C.scale(tagged, "attack")'), 2 + Math.log1p(0.4));
 run(`tagged.traits = [];
   C.applyEffect(race, source, tagged, { stat:'attack', amount:-0.8, duration:8 }, 'a');`);
-close(run('C.scale(tagged, "attack")'), 0.5);
+close(run('C.scale(tagged, "attack")'), 0.25 / 0.8);
 run(`
   const makeMatch = () => C.create([unit(0, 40), unit(1, 33)], [unit(0, 35)], () => 0);
   const whole = makeMatch(), split = makeMatch();
@@ -161,6 +161,8 @@ for (const roll of [0, 0.69, 0.9, 0.99]) {
 }
 assert.equal(run('E.start(6)'), false);
 assert.equal(run('E.heroes.coder.stars'), 2);
+assert.equal(run('E.heroes.coder.bond'), 5);
+assert.equal(run('Resources.inspiration'), 35);
 run(`
   const oldUnit = E.heroUnit('coder', 0);
   E.heroes.coder.stars--;
@@ -184,26 +186,27 @@ assert.equal(run('E.cleared'), 5);
 assert.equal(run('E.start(1, 10)'), false);
 assert.equal(run('finishPaper(1)'), true);
 assert.equal(run('E.recruitTickets'), 1);
+assert.equal(run('E.heroes.coder.bond'), 6);
 assert.equal(run('fight(1, 10)'), true);
 assert.equal(run('E.recruitTickets'), 1);
+assert.equal(run('E.heroes.coder.bond'), 6);
 assert.equal(run('E.heroes.coder.shards'), 0);
 assert.equal(run('E.draw(() => 0.96).id'), 'sr01');
 assert.equal(run('E.formation.filter(Boolean).length'), 3);
 assert.equal(run('E.talentState("root")'), 'available');
-assert.equal(run('E.learn("root")'), true);
-assert.equal(run('Resources.inspiration'), 0);
-run('E.farm(50, E.cleared, () => 0.99);');
-assert.equal(run('Resources.inspiration'), 0);
+assert.equal(run('Resources.inspiration'), 35);
 run('E.farm(50, E.cleared, () => 0);');
-assert.equal(run('Resources.inspiration'), 20);
+assert.equal(run('Resources.inspiration'), 35);
 assert.equal(run('E.learnSkill("coder", "no_ac")'), true);
 assert.equal(run('E.heroUnit("coder", 3).skills[0].id'), 'no_ac');
-assert.equal(run('E.learnSkill("coder", "timeout_combo")'), true);
+assert.equal(run('E.learnSkill("coder", "battle_growth")'), false);
 assert.equal(run('E.learnSkill("coder", "timeout_combo")'), false);
-run('Resources.rebirthDust += 4; E.learn("tactics"); E.learn("salvage");');
-assert.equal(run('E.setPriority("coder", ["timeout_combo", "no_ac"])'), true);
-assert.equal(run('E.setPriority("coder", ["timeout_combo", "timeout_combo"])'), false);
-assert.equal(run('E.heroUnit("coder", 3).skills[0].id'), 'timeout_combo');
+assert.equal(run('E.learnSkill("sr01", "slash")'), true);
+assert.equal(run('E.learnSkill("sr01", "line")'), false);
+run('Resources.rebirthDust += 4; E.learn("root"); E.learn("tactics"); E.learn("salvage");');
+assert.equal(run('E.setPriority("coder", ["no_ac"])'), true);
+assert.equal(run('E.setPriority("coder", ["no_ac", "no_ac"])'), false);
+assert.equal(run('E.heroUnit("coder", 3).skills[0].id'), 'no_ac');
 assert.equal(run('E.salvageUnlocked'), true);
 assert.equal(run('E.heroes.coder.skills.no_ac'), 1);
 run('E.farm(10, E.cleared, () => 0);');
@@ -219,8 +222,8 @@ assert.equal(run('E.recruitTickets'), 12);
 assert.equal(run('E.claimedBossTickets.join()'), '1');
 assert.equal(run('E.heroes.coder.level'), 11);
 assert.equal(run('E.heroes.coder.stars'), 2);
-assert.equal(run('E.heroes.coder.skills.timeout_combo'), 1);
-assert.equal(run('E.heroes.coder.priority.join()'), 'timeout_combo,no_ac');
+assert.equal(run('E.heroes.coder.skills.no_ac'), 1);
+assert.equal(run('E.heroes.coder.priority.join()'), 'no_ac');
 assert.equal(run('E.formation[3]'), 'coder');
 assert.equal(run('E.salvageUnlocked'), true);
 assert.equal(run('E.battle'), null);
@@ -268,8 +271,7 @@ run(`
     }
     for (const id of ids) {
       if (id === 'coder') {
-        E.learnSkill(id, 'battle_growth');
-        E.learnSkill(id, 'king_returns');
+        E.learnSkill(id, 'no_ac');
       } else {
         E.learnSkill(id, 'slash');
         E.learnSkill(id, 'line');
@@ -282,13 +284,16 @@ run(`
 `);
 assert.equal(run('JSON.stringify(later)'), JSON.stringify([6, 7, 8, 9, 10].map(n => [n, 10, 'win'])),
   run('JSON.stringify(later)'));
-run('E.learn("tactics"); E.learn("salvage"); const levelBeforeRebirth = E.heroes.coder.skills.king_returns;');
+run('E.learn("tactics"); E.learn("salvage"); const inspirationBeforeRebirth = Resources.inspiration; const skillBeforeRebirth = E.heroes.coder.skills.no_ac;');
 assert.equal(run('E.rebirth()'), true);
 assert.equal(run('E.talents.root'), true);
-assert.equal(run('E.heroes.coder.skills.king_returns'), run('levelBeforeRebirth'));
+assert.equal(run('E.heroes.coder.skills.no_ac'), run('skillBeforeRebirth'));
+assert.equal(run('E.learnSkill("coder", "battle_growth")'), true);
+assert.equal(run('E.learnSkill("coder", "timeout_combo")'), false);
+assert.equal(run('E.learnSkill("coder", "king_returns")'), false);
 assert.equal(run('E.claimedBossTickets.length'), 0);
 assert.equal(run('E.cleared'), 10);
-assert.equal(run('Resources.inspiration'), 0);
+assert.equal(run('Resources.inspiration'), run('inspirationBeforeRebirth - 10'));
 run(`
   E.paperProgress[10] = 9;
   const lastPreview = E.previewEnemies(10, 10).find(unit => unit.boss);
@@ -378,7 +383,7 @@ assert.equal(run('E.advance(0.25)'), 0);
 close(run('E.farmElapsed'), 8);
 run('E.stop(); E.advance(2);');
 close(run('E.farmElapsed'), 0);
-assert.equal(run('E.lastDrop.inspiration'), 0);
+assert.equal(run('Resources.inspiration'), 5);
 assert.equal(run('Object.keys(E.lastDrop.equipment).length'), 0);
 assert.equal(run('ExpeditionGear.roll(10, () => 0.103)'), 'prism');
 assert.equal(run('ExpeditionGear.roll(2, () => 0.103)'), null);
@@ -472,12 +477,13 @@ assert.equal(run('settleRoute(5, 10, "win")'), '6,1,win');
 run('E.cleared = 10; E.paperProgress[10] = 10;');
 assert.equal(run('settleRoute(10, 10, "win")'), '11,1,win');
 run('E.cleared = 50; E.paperProgress[50] = 10;');
-assert.equal(run('settleRoute(50, 10, "win")'), '50,10,win');
-assert.equal(run('E.stageCount'), 50);
-assert.equal(run('E.canSelectPaper(51)'), false);
+assert.equal(run('settleRoute(50, 10, "win")'), '51,1,win');
+assert.equal(run('E.canSelectPaper(51)'), true);
+assert.equal(run('E.canSelectPaper(52)'), false);
 assert.equal(run('ExpeditionData.extension.developmentCapPaper'), 10);
-assert.equal(run('ExpeditionData.stages[10].boss[0]'), 186);
-assert.ok(run('ExpeditionData.stages[49].boss[2] > ExpeditionData.stages[19].boss[2]'));
+assert.equal(run('ExpeditionData.paper(11).boss[0]'), 186);
+assert.ok(run('ExpeditionData.paper(51).boss[2] > ExpeditionData.paper(50).boss[2]'));
+assert.ok(run('ExpeditionData.paper(1000).xp[0] > ExpeditionData.paper(51).xp[0]'));
 assert.equal(run('ExpeditionGear.clearReward(11)'), 'prism');
 assert.equal(run('ExpeditionGear.clearReward(50)'), 'crest');
 run(`
@@ -604,4 +610,79 @@ run('Cards.reset(); Cards.addCard("circuit", 3); Cards.mergeAll("circuit");');
 close(run('Cards.getBonuses().lifeSteal'), 0.8);
 run('Cards.equip("circuit");');
 close(run('Cards.getBonuses().lifeSteal'), 8);
+run(`
+  E.reset();
+  E.talents = { guard: true, tempo: true };
+  E.heroes.coder.stars = 2;
+  E.lastRebirth = { multiplier: 3 };
+  E.addGear('plate'); E.equip('coder', 'armor', 'plate');
+  E.addGear('charm'); E.equip('coder', 'accessory', 'charm');
+  const formulaUnit = E.heroUnit('coder', 0, { defenseFlat: 5, battleSpeed: 3 });
+`);
+close(run('formulaUnit.defense'), (13 + 10 + 10 + 5) * 1.05 ** 2);
+close(run('formulaUnit.speed'), (36 + 1.5 + 4) * 1.03 * 1.05 ** 2);
+assert.equal(run('formulaUnit.breakdown.defense.flat'), 5);
+assert.equal(run('formulaUnit.breakdown.speed.percent'), 1.03);
+assert.equal(run('formulaUnit.breakdown.defense.rebirth'), undefined);
+assert.equal(run('formulaUnit.breakdown.speed.rebirth'), undefined);
+run('E.reset(); Resources.loadSnapshot({});');
+for (const [level, cores] of [[9, 0], [10, 2], [11, 0], [15, 0], [20, 4], [25, 0], [49, 0], [50, 8], [51, 0], [99, 0], [100, 16], [101, 0], [119, 0]]) {
+  run(`E.heroes.coder.level = ${level};`);
+  assert.equal(run('E.levelCost("coder").cores'), cores);
+  assert.equal(run('E.levelCost("coder").thinking'), Math.ceil(10 * 1.21 ** (level - 1)));
+  assert.equal(run('E.levelCost("coder").focus'), Math.ceil(8 * 1.21 ** (level - 1)));
+}
+run('E.heroes.coder.level = 100; Resources.thinkingPower = Resources.focusPower = 1e12; E.cores = 15;');
+assert.equal(run('E.train("coder")'), false);
+run('E.cores++;');
+assert.equal(run('E.train("coder")'), true);
+assert.equal(run('E.heroes.coder.level'), 101);
+assert.equal(run('E.train("coder")'), true);
+assert.equal(run('E.cores'), 0);
+run(`
+  E.cleared = 5; E.rebirthCount = 1; Resources.inspiration = 12;
+  const oldInspiration = JSON.parse(JSON.stringify(Save.getSaveData()));
+  oldInspiration.version = 18;
+  oldInspiration.expedition.heroes.coder.skills.timeout_combo = 2;
+  Save.applySaveData(oldInspiration);
+`);
+assert.equal(run('Resources.inspiration'), 47);
+assert.equal(run('E.heroUnit("coder", 0).skills[0].power'), 0.11);
+assert.equal(run('E.learnSkill("coder", "timeout_combo")'), false);
+run('Save.applySaveData(JSON.parse(JSON.stringify(Save.getSaveData())));');
+assert.equal(run('Resources.inspiration'), 47);
+assert.equal(run('E.heroes.coder.level'), 102);
+run('E.reset(); Cards.reset(); E.rebirthCount = 1; E.talents.tactics = true;');
+run('E.heroes.coder.bond = 1; const beforeFamiliarity = E.heroUnit("coder", 0);');
+assert.equal(run('E.familiarity("coder").level'), 0);
+assert.equal(run('E.familiarity("coder").xp'), 1);
+assert.equal(run('E.familiarity("coder").next'), 2);
+run('E.heroes.coder.bond++; const afterFamiliarity = E.heroUnit("coder", 0);');
+assert.equal(run('E.familiarity("coder").level'), 1);
+assert.equal(run('E.familiarity("coder").xp'), 0);
+assert.equal(run('E.familiarity("coder").next'), 3);
+for (const stat of ['attack', 'defense', 'hp', 'speed']) {
+  close(run(`afterFamiliarity.${stat} / beforeFamiliarity.${stat}`), 1.01);
+}
+assert.equal(run('E.canSetPriority("coder")'), false);
+run('E.heroes.coder.bond = 5;');
+assert.equal(run('E.canSetPriority("coder")'), true);
+run('E.heroes.coder.level = 120; E.heroes.coder.stars = 10; E.heroes.coder.shards = 10000; E.heroes.coder.skills.no_ac = 5;');
+run('Resources.thinkingPower = Resources.focusPower = 1e15; Resources.inspiration = 1000;');
+assert.equal(run('E.train("coder")'), true);
+assert.equal(run('E.starUp("coder")'), true);
+assert.equal(run('E.learnSkill("coder", "no_ac")'), true);
+run('E.cleared = 54; E.paperProgress[55] = 9; E.finishVictory({stage:55, question:10, units:[{side:"ally", heroId:"coder"}]});');
+run('Save.applySaveData(JSON.parse(JSON.stringify(Save.getSaveData())));');
+assert.equal(run('E.canSelectPaper(56)'), true);
+assert.equal(run('E.heroes.coder.level'), 121);
+assert.equal(run('E.heroes.coder.stars'), 11);
+assert.equal(run('E.heroes.coder.skills.no_ac'), 6);
+assert.equal(run('E.familiarity("coder").level'), 2);
+assert.equal(run('E.familiarity("coder").xp'), 1);
+const scale = amount => run(`C.scale({effects:[{stat:'attack', amount:${amount}}]}, 'attack')`);
+close(scale(1), 2);
+assert.ok(scale(3) > scale(2) && scale(2) > scale(1));
+close(scale(-0.5), 0.5);
+assert.ok(scale(-2) > 0 && scale(-2) < scale(-1) && scale(-1) < scale(-0.5));
 console.log('Expedition action timing, character skills, loot, equipment, shop, progression, formation and saves passed.');

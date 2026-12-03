@@ -3,12 +3,19 @@
  */
 
 const MathCampaign = {
-  MAX_STAGE: 10,
+  TEMPLATE_COUNT: 10,
   STAGE_LABELS: ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+'],
 
+  rankName(stage) {
+    return this.STAGE_LABELS[stage - 1] || `SSS+${stage - this.TEMPLATE_COUNT}`;
+  },
+
   getStageLabel(stage) {
-    const idx = Math.max(1, Math.min(this.MAX_STAGE, Math.floor(Number(stage) || 1))) - 1;
-    return `第 ${idx + 1} 关 / ${this.STAGE_LABELS[idx]}`;
+    return `第 ${stage} 关 / ${this.rankName(stage)}`;
+  },
+
+  examTarget(stage) {
+    return Math.ceil(8 * 1.16 ** Math.max(0, stage - this.TEMPLATE_COUNT));
   },
 
   getStageTitle(stage) {
@@ -24,12 +31,12 @@ const MathCampaign = {
       '括号与两位数乘法',
       '幂运算入门'
     ];
-    const idx = Math.max(1, Math.min(this.MAX_STAGE, Math.floor(Number(stage) || 1))) - 1;
+    const idx = Math.max(1, Math.min(this.TEMPLATE_COUNT, Math.floor(Number(stage) || 1))) - 1;
     return titles[idx];
   },
 
   getStageWeights(currentStage) {
-    const stage = Math.max(1, Math.min(this.MAX_STAGE, Math.floor(Number(currentStage) || 1)));
+    const stage = Math.max(1, Math.min(this.TEMPLATE_COUNT, Math.floor(Number(currentStage) || 1)));
     if (stage === 1) return [{ stage: 1, weight: 1 }];
     const weights = [];
     let used = 0;

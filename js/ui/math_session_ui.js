@@ -42,7 +42,7 @@ const MathSessionUi = {
       bonuses,
       lastClock: performance.now(),
       correct: 0,
-      target: mode === 'exam' ? 8 : null,
+      target: mode === 'exam' ? MathCampaign.examTarget(stage) : null,
       questionQueue,
       question: mode === 'exam' ? questionQueue.shift() : MathCampaign.generateQuestion(stage),
       feedback: '',
@@ -214,12 +214,12 @@ const MathSessionUi = {
 
     if (modeEl) modeEl.textContent = this.session.mode === 'exam' ? '考试' : '练习';
     if (titleEl) {
-      const targetText = this.session.mode === 'exam' ? ` · 目标 8 题` : '';
+      const targetText = this.session.mode === 'exam' ? ` · 目标 ${this.session.target} 题` : '';
       titleEl.textContent = `${MathCampaign.getStageLabel(this.session.stage)} · ${MathCampaign.getStageTitle(this.session.stage)}${targetText}`;
     }
     if (timeEl) timeEl.textContent = this.session.timeLeft.toFixed(1) + 's';
     if (correctEl) correctEl.textContent = this.session.mode === 'exam'
-      ? `${this.session.correct}/8`
+      ? `${this.session.correct}/${this.session.target}`
       : String(this.session.correct);
     if (sourceEl && this.session.question) {
       sourceEl.textContent = `${this.session.question.sourceLabel} · ${this.session.question.sourceTitle}`;

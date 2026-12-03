@@ -16,7 +16,7 @@ const NowCoderGirlIdleApp = (() => {
   function updateMath() {
     const running = MathSessionUi.hasRunningSession();
     $('campaign-hub-view').classList.toggle('session-active', running);
-    $('campaign-current-rank').textContent = MathCampaign.STAGE_LABELS[Challenge.selected - 1];
+    $('campaign-current-rank').textContent = MathCampaign.rankName(Challenge.selected);
     const result = MathSessionUi.lastResult;
     const output = $('campaign-result');
     output.classList.toggle('hidden', !result || running);

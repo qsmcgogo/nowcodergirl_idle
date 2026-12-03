@@ -214,6 +214,9 @@ progress::-moz-progress-bar { background: currentColor; border-radius: 2px; }
 .hero-action, .hero-skills > div { display: flex; gap: 7px; align-items: center; margin-top: 7px; flex-wrap: wrap; }
 .hero-action > span, .hero-skills > small { flex: 1; }
 .hero-skills { margin-top: 18px; }
+.hero-familiarity { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: 7px; margin-top: 15px; font-size: 12px; }
+.hero-familiarity progress { width: 100%; height: 5px; }
+.hero-familiarity small { color: var(--text-muted); }
 .hero-gear { display: grid; gap: 6px; margin-top: 16px; }
 .hero-gear h3 { font-size: 15px; }
 .hero-gear label { display: grid; grid-template-columns: 3em minmax(0, 1fr); align-items: center; gap: 5px; font-size: 12px; }

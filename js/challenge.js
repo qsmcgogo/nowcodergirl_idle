@@ -19,7 +19,7 @@ const Challenge = {
     this.revision++;
   },
   isOpen(stage) {
-    return Resources.isCampaignUnlocked() && Number.isInteger(stage) && stage >= 1 && stage <= Resources.mathStage;
+    return Resources.isCampaignUnlocked() && Number.isSafeInteger(stage) && stage >= 1 && stage <= Resources.mathStage;
   },
   startDefaultIdle() {
     if (this.idleInitialized || !this.isOpen(1)) return;
@@ -43,7 +43,7 @@ const Challenge = {
     if (!this.isOpen(stage) || !Number.isFinite(elapsed) || elapsed <= 0) return false;
     const improved = !this.records[stage] || elapsed < this.records[stage];
     if (improved) this.records[stage] = elapsed;
-    Resources.mathStage = Math.min(10, Math.max(Resources.mathStage, stage + 1));
+    Resources.mathStage = Math.max(Resources.mathStage, stage + 1);
     this.revision++;
     return improved;
   },
@@ -60,10 +60,10 @@ const Challenge = {
   pool(stage) {
     const entries = [
       ['number_candy', 0.3],
-      [MathCardData[1 + Math.floor((stage - 1) / 2)][0], 0.05],
-      [MathCardData[stage <= 5 ? 6 : 7][0], 0.005]
+      [MathCardData[1 + Math.floor((stage - 1) / 2) % 5][0], 0.05],
+      [MathCardData[Math.floor((stage - 1) / 5) % 2 === 0 ? 6 : 7][0], 0.005]
     ];
-    if (this.records[stage]) entries.push([MathCardData[stage + 7][0], 0.005 * 0.7 ** (stage - 1)]);
+    if (this.records[stage]) entries.push([MathCardData[8 + (stage - 1) % 10][0], 0.005 * 0.7 ** (stage - 1)]);
     return entries;
   },
   // Geometric skipping gives an exact binomial sample without one random draw per cycle.
@@ -122,13 +122,15 @@ const Challenge = {
   loadSnapshot(data) {
     this.reset();
     if (!data) {
-      for (let i = 1; i < Resources.mathStage; i++) this.records[i] = 60;
+      for (let i = 1; i < Math.min(Resources.mathStage, MathCampaign.TEMPLATE_COUNT); i++) this.records[i] = 60;
       this.startDefaultIdle();
       return;
     }
-    for (let i = 1; i <= 10; i++) {
+    for (const key of new Set([...Object.keys(data.records || {}), ...Object.keys(data.cycles || {})])) {
+      const i = Number(key);
+      if (!Number.isSafeInteger(i) || i < 1 || i > Resources.mathStage) continue;
       const t = Number(data.records?.[i]);
-      if (Number.isFinite(t) && t > 0 && i <= Resources.mathStage) this.records[i] = t;
+      if (Number.isFinite(t) && t > 0) this.records[i] = t;
       const cycle = data.cycles?.[i];
       if (cycle && Number.isFinite(cycle.elapsed) && cycle.elapsed >= 0 && cycle.elapsed < 30 &&
         Array.isArray(cycle.rates) && cycle.rates.every(([id, p]) =>
