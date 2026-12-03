@@ -9,7 +9,7 @@ const context = vm.createContext({ console, Math: Object.create(Math),
   setTimeout: () => 1, clearTimeout() {},
   localStorage: { getItem: () => null, setItem() {} },
   document: { getElementById: () => null }, alert() {} });
-const modules = ['utils', 'resources', 'buildings', 'math_campaign', 'skilltree', 'achievements',
+const modules = ['utils', 'resources', 'buildings', 'math_campaign', 'ranked_challenge', 'language_campaign', 'programming_campaign', 'skilltree', 'achievements',
   'attributes', 'exam', 'battle', 'card_effects', 'cards', 'challenge', 'rebirth', 'game', 'save', 'ui/math_session_ui'];
 modules.forEach(name => vm.runInContext(fs.readFileSync(path.join(root, 'js', name + '.js'), 'utf8'), context));
 const run = code => vm.runInContext(code, context);
@@ -110,5 +110,72 @@ assert.equal(run('Challenge.records[1]'), 15);
 assert.equal(run('Cards.getTotalCount("number_candy")'), 9);
 assert.equal(run('Resources.timeSand'), 123);
 assert.equal(run('Resources.answerTickets'), 4);
+['expedition/role_kits', 'expedition/data', 'expedition/tactics', 'expedition/combat', 'expedition/equipment', 'expedition/progression'].forEach(name =>
+  run(fs.readFileSync(path.join(root, 'js', name + '.js'), 'utf8')));
+run('Expedition.reset(); Expedition.cleared = 19;');
+assert.equal(run('LanguageCampaign.isUnlocked()'), false);
+assert.equal(run('LanguageCampaign.complete(1, 10)'), false);
+run('Expedition.cleared = 20; Expedition.rebirthCount = 2;');
+assert.equal(run('LanguageCampaign.isUnlocked()'), true);
+assert.equal(run(`LanguageCampaign.generateQuestionBatch(3).every(q =>
+  q.text.includes('□') && q.choices.length === 4 && new Set(q.choices).size === 4 && q.choices.includes(q.answer))`), true);
+run(`
+  const mathRankBefore = Resources.mathStage;
+  MathSessionUi.session = MathSessionUi.createSession('exam', 1, 'language');
+  MathSessionUi.animateAnswer = () => {};
+  const langSandBefore = Resources.timeSand;
+  const languageFirst = MathSessionUi.session.question;
+  MathSessionUi.submitChoice(languageFirst.choices.find(choice => choice !== languageFirst.answer));
+`);
+assert.equal(run('MathSessionUi.session.timeLeft'), 55);
+assert.notEqual(run('MathSessionUi.session.question.text'), run('languageFirst.text'));
+clock += 10000;
+run(`for (let q = 0; q < 8; q++) MathSessionUi.submitChoice(MathSessionUi.session.question.answer);`);
+assert.equal(run('MathSessionUi.session'), null);
+assert.equal(run('LanguageCampaign.rank'), 2);
+assert.equal(run('LanguageCampaign.records[1]'), 15);
+assert.equal(run('Resources.mathStage'), run('mathRankBefore'));
+assert.equal(run('Resources.timeSand - langSandBefore'), 220);
+assert.equal(run('ProgrammingCampaign.isUnlocked()'), false);
+run('Expedition.cleared = 30;');
+assert.equal(run('ProgrammingCampaign.isUnlocked()'), true);
+assert.equal(run('ProgrammingCampaign.preview(55, "double")'), null);
+assert.equal(run('ProgrammingCampaign.preview(7, "reverse")'), 70);
+assert.ok(run(`Array.from({length:20}, (_, i) => i + 1).every(rank =>
+  ProgrammingCampaign.generateQuestionBatch(rank, 30).every(q => {
+    const steps = ProgrammingCampaign.distances(q.start).get(q.target);
+    return steps > 1 && steps === q.limit - 1 && q.choices.length === 4;
+  }))`));
+run(`
+  const machine = ProgrammingCampaign;
+  const retryQuestion = machine.generateQuestionBatch(1, 1)[0];
+  machine.execute(retryQuestion, retryQuestion.choices.find(action => machine.preview(retryQuestion.value, action) != null));
+  machine.retry(retryQuestion);
+  MathSessionUi.session = MathSessionUi.createSession('exam', 1, 'programming');
+`);
+assert.equal(run('retryQuestion.remaining'), run('retryQuestion.limit'));
+assert.equal(run('retryQuestion.value'), run('retryQuestion.start'));
+assert.equal(run('const failedPuzzle = {value:60, target:24, remaining:3}; machine.execute(failedPuzzle,"sub"); machine.execute(failedPuzzle,"sub"); machine.execute(failedPuzzle,"sub");'), false);
+const programBefore = run('Resources.timeSand');
+clock += 5000;
+run(`
+  for (let move = 0; move < 20 && MathSessionUi.session; move++) {
+    const q = MathSessionUi.session.question;
+    const steps = machine.distances(q.value).get(q.target);
+    const action = q.choices.find(id => {
+      const value = machine.preview(q.value, id);
+      return value != null && machine.distances(value).get(q.target) === steps - 1;
+    });
+    if (!action) throw Error('Generated puzzle has no solution');
+    MathSessionUi.submitChoice(action);
+  }
+`);
+assert.equal(run('ProgrammingCampaign.rank'), 2);
+assert.equal(run('ProgrammingCampaign.records[1]'), 5);
+assert.equal(run('Resources.timeSand') - programBefore, 110);
+run('Save.applySaveData(JSON.parse(JSON.stringify(Save.getSaveData())));');
+assert.equal(run('ProgrammingCampaign.rank'), 2);
+assert.equal(run('LanguageCampaign.rank'), 2);
+assert.equal(run('LanguageCampaign.records[1]'), 15);
 for (const [, file] of html.matchAll(/<script src="([^"]+)"/g)) assert.ok(fs.existsSync(path.join(root, file)), file);
 console.log('Challenge progression, drops, saves, card traits and exam timing checks passed.');

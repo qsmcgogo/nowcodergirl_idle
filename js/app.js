@@ -3,13 +3,13 @@ const NowCoderGirlIdleApp = (() => {
   const $ = id => document.getElementById(id);
   let activePanel = 'daily';
   let pendingAchievementUpdate = true;
-  const panels = ['daily', 'roster', 'recruit', 'shop', 'skilltree', 'campaign', 'cards', 'rebirth'];
+  const panels = ['daily', 'roster', 'recruit', 'shop', 'skilltree', 'campaign', 'cards', 'rebirth', 'transcend'];
 
   function availability() {
     return {
       daily: true, roster: true, recruit: Expedition.isRecruitmentOpen(), shop: Expedition.isShopOpen(),
       skilltree: Expedition.rebirthCount > 0, campaign: Resources.isCampaignUnlocked(),
-      cards: Cards.isUnlocked(), rebirth: Expedition.isRebirthOpen()
+      cards: Cards.isUnlocked(), rebirth: Expedition.isRebirthOpen(), transcend: Expedition.isTranscendenceOpen()
     };
   }
 
@@ -17,6 +17,13 @@ const NowCoderGirlIdleApp = (() => {
     const running = MathSessionUi.hasRunningSession();
     $('campaign-hub-view').classList.toggle('session-active', running);
     $('campaign-current-rank').textContent = MathCampaign.rankName(Challenge.selected);
+    for (const [subject, campaign, revealed] of [['language', LanguageCampaign, true], ['programming', ProgrammingCampaign, LanguageCampaign.isUnlocked()]]) {
+      const open = campaign.isUnlocked();
+      $(subject + '-lock').hidden = open || !revealed;
+      $(subject + '-region-card').hidden = !open;
+      $(subject + '-current-rank').textContent = MathCampaign.rankName(campaign.rank);
+      NewFeatureMarks.assign($(`btn-start-${subject}-practice`), subject + '-practice', open);
+    }
     const result = MathSessionUi.lastResult;
     const output = $('campaign-result');
     output.classList.toggle('hidden', !result || running);
@@ -47,6 +54,7 @@ const NowCoderGirlIdleApp = (() => {
     if (activePanel === 'skilltree') ExpeditionUi.updateTree();
     if (activePanel === 'campaign') updateMath();
     if (activePanel === 'rebirth') ExpeditionUi.updateRebirth();
+    if (activePanel === 'transcend') ExpeditionUi.updateTranscendence();
     if (activePanel === 'cards') CardsUi.updateDisplay();
     if (pendingAchievementUpdate) {
       pendingAchievementUpdate = false;
@@ -114,6 +122,8 @@ const NowCoderGirlIdleApp = (() => {
       Resources.loadSnapshot({});
       Cards.reset();
       Challenge.reset();
+      LanguageCampaign.loadSnapshot(null);
+      ProgrammingCampaign.loadSnapshot(null);
       Achievements.init();
       Expedition.reset();
       Exam.init();

@@ -28,7 +28,7 @@ const ExpeditionCombat = {
       shieldHp: unit.hp * (unit.perks?.shield || 0) / 100, effects: [], cooldowns: {}
     });
     return { units: [...allies.map(unit => make(unit, 'ally')), ...enemies.map(unit => make(unit, 'enemy'))],
-      rng, elapsed: 0, clock: 0, pause: 0, events: [], sequence: 0, result: null };
+      rng, elapsed: 0, clock: 0, pause: 0, events: [], sequence: 0, layoutRevision: 0, result: null };
   },
 
   pick(items, rng) {
@@ -58,6 +58,7 @@ const ExpeditionCombat = {
   },
 
   applyEffect(battle, source, target, effect, skillId) {
+    if (effect.kind) return ExpeditionTactics.utility(battle, target, effect);
     if (effect.gauge) {
       if (effect.gauge < 0 && target.traits?.includes('anchored')) return false;
       const before = target.gauge;
@@ -70,7 +71,8 @@ const ExpeditionCombat = {
     const key = source.id + ':' + skillId + ':' + effect.stat;
     if (effect.stack) amount += target.effects.find(active => active.key === key)?.amount || 0;
     target.effects = target.effects.filter(active => active.key !== key);
-    target.effects.push({ key, stat: effect.stat, amount, until: effect.duration == null ? Infinity : battle.clock + effect.duration });
+    target.effects.push({ key, stat: effect.stat, amount, until: effect.duration == null ? Infinity : battle.clock + effect.duration,
+      untilTurn: effect.turns == null ? null : target.turn + effect.turns });
   },
 
   strike(battle, actor, target, skill, groupHit = false) {
@@ -78,7 +80,7 @@ const ExpeditionCombat = {
     const gaugeBreak = skill.doubleOnGaugeBreak && effects.some(effect => effect.gauge < 0 &&
       this.applyEffect(battle, actor, target, effect, skill.id));
     let damage = 0;
-    let healed = 0;
+    let healed = 0, restored = 0;
     if (!skill.friendly && (skill.power ?? 1) > 0) {
       const perks = actor.perks || {};
       const targetPerks = target.perks || {};
@@ -91,6 +93,10 @@ const ExpeditionCombat = {
       const power = (skill.power ?? 1) * (gaugeBreak ? 2 : 1);
       damage = Math.max(1, Math.round(attack * power * (1 + (bonus + lowHp) / 100) *
         this.defenseFactor(defense) * Math.exp(-reduction)));
+      if (target.ward) {
+        damage = Math.max(1, Math.round(damage * (1 - target.ward.amount)));
+        target.ward = null;
+      }
       const absorbed = Math.min(damage, target.shieldHp);
       target.shieldHp -= absorbed;
       const hpLost = Math.min(target.hp, damage - absorbed);
@@ -100,30 +106,45 @@ const ExpeditionCombat = {
     }
     if (target.hp > 0) {
       effects.forEach(effect => {
-        if (!skill.doubleOnGaugeBreak || !(effect.gauge < 0)) this.applyEffect(battle, actor, target, effect, skill.id);
+        if (skill.doubleOnGaugeBreak && effect.gauge < 0) return;
+        const result = this.applyEffect(battle, actor, target, effect, skill.id);
+        if (effect.kind === 'heal') restored += result;
       });
     }
-    return { id: target.id, damage, healed, gaugeBreak: !!gaugeBreak };
+    return { id: target.id, damage, healed, restored, gaugeBreak: !!gaugeBreak };
   },
 
   act(battle, actor) {
     const turn = actor.turn + 1;
-    const ready = skill => (actor.cooldowns[skill.id] || 0) <= turn && actor.mp >= (skill.mp || 0);
-    const instant = actor.skills?.find(skill => skill.instant && ready(skill));
     const opponents = battle.units.filter(unit => unit.hp > 0 && unit.side !== actor.side);
-    const aimed = opponents.some(unit => unit.slot === actor.focusSlot) &&
+    const friends = battle.units.filter(unit => unit.hp > 0 && unit.side === actor.side);
+    const targetLists = new Map();
+    const scale = this.scale.bind(this);
+    const ready = skill => {
+      if ((actor.cooldowns[skill.id] || 0) > turn || actor.mp < (skill.mp || 0)) return false;
+      const targets = ExpeditionTactics.select(actor, skill, friends, opponents, scale);
+      targetLists.set(skill.id, targets);
+      return targets?.length !== 0;
+    };
+    const instant = actor.skills?.find(skill => skill.instant && ready(skill));
+    const marked = opponents.find(unit => actor.focusId ? unit.id === actor.focusId : unit.slot === actor.focusSlot);
+    const aimed = marked &&
       actor.skills?.find(skill => skill.pattern === 'designated');
     // A manually marked target reserves MP for its designated skill.
     const queued = aimed ? (ready(aimed) && aimed) : actor.skills?.find(entry => !entry.instant && ready(entry));
-    const skill = instant || queued ||
+    let skill = instant || queued ||
       { id: 'normal', name: '普攻', power: actor.normalPower ?? 1 };
+    const actSpent = skill.act ?? this.GAUGE;
     if (!instant) {
       actor.turn = turn;
-      actor.gauge = 0;
+      actor.gauge = this.GAUGE - actSpent;
     }
     if (skill.cooldown || instant) actor.cooldowns[skill.id] = turn + Math.max(1, skill.cooldown || 0);
     actor.mp -= skill.mp || 0;
-    const friends = battle.units.filter(unit => unit.hp > 0 && unit.side === actor.side);
+    if (!skill.friendly && actor.charge && (skill.power ?? 1) > 0) {
+      skill = { ...skill, power: (skill.power ?? 1) * actor.charge.amount };
+      actor.charge = null;
+    }
     const strikes = [];
     if (skill.pattern === 'repeat') {
       for (let i = 0; i < skill.hits; i++) {
@@ -132,17 +153,30 @@ const ExpeditionCombat = {
         strikes.push(this.strike(battle, actor, target, skill));
       }
     } else {
-      let targets;
-      if (skill.pattern === 'designated') {
-        const selected = opponents.find(unit => unit.slot === actor.focusSlot);
-        targets = selected ? [selected] : this.targets(opponents, 'single', battle.rng);
-      } else {
-        targets = skill.pattern === 'self' ? [actor] :
+      let targets = targetLists.get(skill.id);
+      if (!targets) {
+        targets = skill.pattern === 'designated' && marked ? [marked] : skill.pattern === 'self' ? [actor] :
           this.targets(skill.friendly ? friends : opponents, skill.pattern, battle.rng);
+      }
+      if (targets.length === 1) targets = [ExpeditionTactics.redirect(skill, targets[0], opponents)];
+      if (skill.swap && targets.length) ExpeditionTactics.swap(battle, targets[0], skill.swap);
+      if (skill.swap && skill.pattern === 'column' && targets.length) {
+        targets = opponents.filter(unit => unit.slot % 2 === targets[0].slot % 2);
+      }
+      if (skill.swapHp && targets.length === 2) {
+        const [low, high] = targets;
+        const ratio = ExpeditionTactics.hpRatio(low);
+        low.hp = Math.max(1, low.maxHp * ExpeditionTactics.hpRatio(high));
+        high.hp = Math.max(1, high.maxHp * ratio);
       }
       targets.forEach(target => strikes.push(this.strike(battle, actor, target, skill, targets.length > 1)));
     }
-    if (!instant) actor.mp = Math.min(actor.maxMp, actor.mp + actor.mpGain);
+    if (skill.actorEffect) this.applyEffect(battle, actor, actor, skill.actorEffect, skill.id);
+    if (skill.selfCost) actor.hp -= actor.maxHp * skill.selfCost;
+    if (!instant) {
+      actor.mp = Math.min(actor.maxMp, actor.mp + actor.mpGain * actSpent / this.GAUGE);
+      ExpeditionTactics.finishTurn(actor);
+    }
     const sequential = skill.pattern === 'repeat';
     battle.events.push({ seq: ++battle.sequence, actor: actor.id, label: skill.name, strikes, sequential });
     if (battle.events.length > 24) battle.events.shift();

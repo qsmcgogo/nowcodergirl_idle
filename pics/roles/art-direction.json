@@ -1,6 +1,8 @@
 {
   "generator": "Built-in image_gen",
   "style": {
+    "UR": "Commanding silhouette, one iconic motif, strong visual hierarchy.",
+    "SSR": "Refined cel shading with one richer highlight motif; face first and a simple field behind it.",
     "SR": "Polished Japanese anime portrait: nuanced expression, fine eyes and costume details; simple background.",
     "R": "Clear silhouette and one signature motif, restrained cel shading.",
     "N": "Ordinary everyday supporting characters: natural poses, muted clothes, one understated prop at most, plain backgrounds. No magic or spectacle."
@@ -77,6 +79,20 @@
       "file": "sr02.png",
       "prompt": "Use the attached approved redheaded portrait only as a STYLE AND QUALITY reference: precise delicate Japanese anime linework, shaped expressive eyes with clean detailed highlights, carefully drawn individual hair ribbons, saturated but graphic cel shadows, exquisite small costume details near the face, 2D illustrated polish, a simple solid-color background. Create a DIFFERENT person and distinct pose from scratch: an adult woman in her early thirties, tall poised lighthouse archivist, wave-shaped shoulder-length dark teal hair with one silver streak at her left temple, warm golden amber eyes with a calm attentive half smile, fine adult angular facial structure, pearl page marker earring, dark navy immaculate high-collar maritime long coat with ivory collar and small gold buttons. Three-quarter standing mid-turn, head tilted upright as she looks over her shoulder, one gloved hand levels a small dark-blue ledger close to her chest; opposite hand opening beneath a thin graphic arc of transparent cold teal water. Square crop from mid-waist up, deep teal/navy and grey-green cel shadows, flat pale blue-green solid background with only a couple small graphic droplets, no setting, no environment, no typography. Face and story first. Keep the style as polished and pretty as the reference while changing face, hair, silhouette, feeling, colors, props and composition. Fully clothed, no pose implying sexuality, no 3D or realism, no background clutter, no border.",
       "styleReference": "sr01.png"
+    },
+    {
+      "id": "ssr01",
+      "name": "棱镜调律师",
+      "rarity": "SSR",
+      "file": "ssr01.png",
+      "prompt": "Square polished anime game character portrait asset, stylized-concept, for SSR 棱镜调律师 (Prism Tuner), a young adult feminine apprentice conductor and precision optics artisan, chest-up, head centered and entirely visible, stays recognizable in a 70px square thumbnail. Deep teal asymmetrical bob cut with a pale mint streak, gold/amber eyes with a playful discerning half-smile, dark plum and ivory tailored coat with teal lining, a tiny prism earring, one hand near a tiny translucent prism tuning fork on one side below the face, controlled split spectral highlights like adjacent colored edges of glass. Crisp expressive anime linework, cel shading with hand-painted accent highlights, story-gacha polished like a high quality anime game character icon, clearly not photorealistic. Simple muted periwinkle backdrop, one or two broad refracted stripes but no clutter; silhouette and expressive face read first. No letters, numbers, text, UI, emblem borders, or watermark."
+    },
+    {
+      "id": "ur01",
+      "name": "原点见证者",
+      "rarity": "UR",
+      "file": "ur01.png",
+      "prompt": "Square polished anime game character portrait asset for UR 原点见证者, the Witness of the Origin, stylized-concept. Solitary elegant adult woman who remembers the first tick of time: warm brown skin, luminous pale ivory long hair sweeping into a high braided ponytail, cool turquoise eyes with one gold inner rim, composed almost unreadable expression. Chest-up portrait with full face from a subtle three-quarter angle, centered facial area appropriate to 70px square thumbnails. Fitted obsidian-indigo ceremonial coat with a clean ivory high collar and elegant gold orbit-line embroidery, shoulders visible, striking geometric silhouette, covered outfit with no cleavage. An offset broken golden ring like an instrument for setting the origin sits behind one shoulder and does not cross the eyes. Single elegant visual motif, more commanding than the SSR but character first. Stylized premium anime cel shading with fine hand-painted finish, face bright and sharp, expressive eyes; not photorealistic and not a busy fantasy painting. A clean muted midnight petrol backdrop with restrained amber rimlight, no star clutter, no particles across the face. No typography, UI borders, logos, text, symbols resembling letters, or watermark."
     }
   ]
 }

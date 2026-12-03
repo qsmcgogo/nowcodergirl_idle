@@ -8,13 +8,13 @@ const context = vm.createContext({
   localStorage: { getItem: () => null, setItem() {} },
   setTimeout: () => 1, clearTimeout() {}
 });
-const modules = ['utils', 'resources', 'buildings', 'math_campaign', 'skilltree',
+const modules = ['utils', 'resources', 'buildings', 'math_campaign', 'ranked_challenge', 'language_campaign', 'programming_campaign', 'skilltree',
   'achievements', 'attributes', 'exam', 'battle', 'card_effects', 'cards', 'challenge', 'rebirth',
-  'expedition/data', 'expedition/combat', 'expedition/equipment', 'expedition/progression', 'game', 'save'];
+  'expedition/role_kits', 'expedition/data', 'expedition/tactics', 'expedition/combat', 'expedition/equipment', 'expedition/progression', 'game', 'save'];
 for (const name of modules) vm.runInContext(fs.readFileSync(path.join(root, 'js', name + '.js'), 'utf8'), context);
 const run = code => vm.runInContext(code, context);
 const rosterArt = JSON.parse(fs.readFileSync(path.join(root, 'pics', 'roles', 'art-direction.json'), 'utf8')).portraits;
-assert.equal(rosterArt.length, 10);
+assert.equal(rosterArt.length, 12);
 for (const { id, name, file } of rosterArt) {
   assert.equal(run(`ExpeditionData.heroes['${id}'].name`), name);
   assert.equal(run(`ExpeditionData.heroes['${id}'].image`), 'pics/roles/' + file);
@@ -201,8 +201,8 @@ assert.equal(run('E.learnSkill("coder", "no_ac")'), true);
 assert.equal(run('E.heroUnit("coder", 3).skills[0].id'), 'no_ac');
 assert.equal(run('E.learnSkill("coder", "battle_growth")'), false);
 assert.equal(run('E.learnSkill("coder", "timeout_combo")'), false);
-assert.equal(run('E.learnSkill("sr01", "slash")'), true);
-assert.equal(run('E.learnSkill("sr01", "line")'), false);
+assert.equal(run('E.learnSkill("sr01", "velvet_overture")'), true);
+assert.equal(run('E.learnSkill("sr01", "finale")'), false);
 run('Resources.rebirthDust += 4; E.learn("root"); E.learn("tactics"); E.learn("salvage");');
 assert.equal(run('E.setPriority("coder", ["no_ac"])'), true);
 assert.equal(run('E.setPriority("coder", ["no_ac", "no_ac"])'), false);
@@ -234,8 +234,8 @@ assert.equal(run('E.heroes.coder.shards'), 10);
 assert.equal(run('E.claimedBossTickets.join()'), '1,2,3');
 assert.equal(run('E.paperProgress[3]'), 10);
 assert.equal(run('E.nextQuestion(4)'), 1);
-assert.equal(run(`Object.entries(ExpeditionData.recruitment.tiers)
-  .map(([id, tier]) => id + ':' + tier.ids.length + ':' + tier.chance).join(',')`), 'N:5:0.7,R:3:0.25,SR:2:0.05');
+assert.equal(run(`E.recruitmentTiers()
+  .map(tier => tier.rarity + ':' + tier.ids.length + ':' + tier.chance).join(',')`), 'N:5:0.7,R:3:0.25,SR:2:0.05');
 run(`
   const draws = {};
   E.recruitTickets = 12000;
@@ -273,8 +273,7 @@ run(`
       if (id === 'coder') {
         E.learnSkill(id, 'no_ac');
       } else {
-        E.learnSkill(id, 'slash');
-        E.learnSkill(id, 'line');
+        for (const skill of ExpeditionData.heroes[id].skills) E.learnSkill(id, skill);
       }
     }
     const win = finishPaper(stage);
@@ -685,4 +684,152 @@ close(scale(1), 2);
 assert.ok(scale(3) > scale(2) && scale(2) > scale(1));
 close(scale(-0.5), 0.5);
 assert.ok(scale(-2) > 0 && scale(-2) < scale(-1) && scale(-1) < scale(-0.5));
+run(`
+  E.reset(); E.cleared = 19; E.rebirthCount = 2;
+  E.lastRebirth = { multiplier: 25 }; E.heroes.coder.stars = 3; E.heroes.coder.bond = 15;
+  E.heroes.coder.skills.no_ac = 2; E.talents = { root:true, tactics:true, salvage:true };
+  Resources.rebirthDust = 9; E.salvageUnlocked = true;
+`);
+assert.equal(run('E.isTranscendenceOpen()'), false);
+assert.equal(run('E.transcend()'), false);
+run('E.cleared = 20;');
+assert.equal(run('E.start(21, 1)'), true);
+assert.equal(run('E.transcend()'), false);
+run('E.stop();');
+assert.equal(run('E.transcend()'), true);
+assert.equal(run('E.transcend()'), false);
+assert.equal(run('E.transcendPreview().paper'), 27);
+assert.equal(run('E.transcendPoints'), 2);
+assert.equal(run('Resources.rebirthDust'), 0);
+assert.equal(run('Object.keys(E.talents).length'), 3);
+assert.equal(run('E.salvageUnlocked'), true);
+assert.equal(run('E.heroes.coder.bond'), 0);
+assert.equal(run('E.heroes.coder.stars'), 3);
+assert.equal(run('E.heroes.coder.skills.no_ac'), 2);
+assert.equal(run('E.lastRebirth.multiplier'), 25);
+assert.equal(run('E.learnTranscendNode("archive")'), true);
+assert.equal(run('E.learnTranscendNode("archive")'), false);
+assert.equal(run('E.learnTranscendNode("forge")'), false);
+assert.equal(run('E.recruitmentTiers().map(t => t.rarity).join()'), 'N,R,SR,SSR');
+run('E.recruitTickets = 2;');
+assert.equal(run('E.draw(() => 0.999).id'), 'ssr01');
+run('E.cleared = 27;');
+assert.equal(run('E.transcend()'), true);
+assert.equal(run('E.learnTranscendNode("insight")'), true);
+assert.equal(run('E.transcendNodeCost("insight")'), 4);
+close(run('E.recruitmentTiers().reduce((p, t) => p + t.chance, 0)'), 1);
+assert.ok(run('E.recruitmentTiers()[0].chance') < 0.7);
+assert.notEqual(run('ExpeditionGear.roll(35, () => 0, {})'), 'originSeal');
+assert.equal(run('ExpeditionGear.roll(35, () => 0, {forge:1})'), 'crossover');
+assert.equal(run('ExpeditionGear.roll(35, () => 0, {horizon:1})'), 'originSeal');
+run('E.cleared = 37;');
+assert.equal(run('E.transcend()'), true);
+assert.equal(run('E.learnTranscendNode("origin")'), false);
+run('E.cleared = 50;');
+assert.equal(run('E.transcend()'), true);
+assert.equal(run('E.learnTranscendNode("origin")'), true);
+assert.equal(run('E.draw(() => 0.9999).id'), 'ur01');
+run('Save.applySaveData(JSON.parse(JSON.stringify(Save.getSaveData())));');
+assert.equal(run('E.transcendCount'), 4);
+assert.equal(run('E.transcendPoints'), 3);
+assert.equal(run('E.transcendNodes.origin'), 1);
+assert.equal(run('E.transcendNodes.insight'), 1);
+assert.ok(run('Object.hasOwn(E.heroes, "ssr01") && Object.hasOwn(E.heroes, "ur01")'));
+run('const beforeResonance = E.heroUnit("coder", 0);');
+assert.equal(run('E.learnTranscendNode("resonance")'), true);
+close(run('E.heroUnit("coder", 0).attack / beforeResonance.attack'), 1.35);
+close(run('E.heroUnit("coder", 0).hp / beforeResonance.hp'), 1.35);
+close(run('E.heroUnit("coder", 0).speed / beforeResonance.speed'), 1);
+run(`
+  E.paperProgress[51] = 9; const beforeCores = E.cores;
+  E.finishVictory({stage:51, question:10, units:[]});
+  E.finishVictory({stage:51, question:10, units:[]});
+`);
+assert.equal(run('E.cores - beforeCores'), 17);
+
+// Distinct kits: targeting, half actions, team protection, movement, and combos.
+run(`
+  const kitUnit = (slot, keys = [], extra = {}) => ({ ...unit(slot, 40), hp: 1000, attack: 100, defense: 0,
+    maxMp: 100, mpGain: 12, skills: keys.map(key => E.heroSkill(key, 1)), ...extra });
+  const doAct = (battle, actor, mp) => {
+    actor.gauge = 100;
+    if (mp != null) actor.mp = mp;
+    C.act(battle, actor);
+    return battle.events.at(-1);
+  };
+  const stitchBattle = C.create([kitUnit(0, ['close_stitch']), kitUnit(1)], [kitUnit(0)], () => 0);
+  const [nurse, patient] = stitchBattle.units;
+  patient.hp = 900;
+  const stitch = doAct(stitchBattle, nurse, 12);
+  nurse.cooldowns = {};
+  const noWound = doAct(stitchBattle, nurse, 12);
+  const halfBattle = C.create([kitUnit(0, ['skim'])], [kitUnit(0)], () => 0);
+  const halfActor = halfBattle.units[0];
+  const halfStrike = doAct(halfBattle, halfActor, 8);
+`);
+assert.equal(run('patient.hp'), 1000);
+assert.equal(run('stitch.strikes[0].restored'), 100);
+assert.equal(run('noWound.label'), '普攻');
+assert.equal(run('halfActor.gauge'), 50);
+assert.equal(run('halfActor.mp'), 6);
+assert.equal(run('halfStrike.strikes[0].damage'), 72);
+run(`
+  const defenseTeam = C.create([kitUnit(0), kitUnit(1, ['cover_me']), kitUnit(2, ['tide_ward'])],
+    [kitUnit(0), kitUnit(1, ['zero_return'])], () => 0);
+  const [bait, rivet, librarian, striker, sweeper] = defenseTeam.units;
+  doAct(defenseTeam, rivet, 12);
+  doAct(defenseTeam, librarian, 46);
+  const sweep = doAct(defenseTeam, sweeper, 20);
+  const firstRedirect = doAct(defenseTeam, striker, 0);
+  const secondRedirect = doAct(defenseTeam, striker, 0);
+  const noRedirect = doAct(defenseTeam, striker, 0);
+  const wardCombo = C.create([kitUnit(0, ['tide_ward'])], [kitUnit(0, ['timeout_combo'])], () => 0);
+  doAct(wardCombo, wardCombo.units[0], 46);
+  const tenAgainstWard = doAct(wardCombo, wardCombo.units[1], 20);
+`);
+assert.equal(run('sweep.strikes.length'), 3);
+assert.equal(run('sweep.strikes[0].damage'), 18);
+assert.equal(run('firstRedirect.strikes[0].id'), 'ally1');
+assert.equal(run('secondRedirect.strikes[0].id'), 'ally1');
+assert.equal(run('noRedirect.strikes[0].id'), 'ally0');
+assert.equal(run('tenAgainstWard.strikes.slice(0, 2).map(strike => strike.damage).join()'), '2,10');
+run(`
+  const positions = C.create([kitUnit(0, ['crosswind']), kitUnit(1, ['king_returns'])], [kitUnit(0), kitUnit(2)], () => 0);
+  const [kite, designated, moved, fixed] = positions.units;
+  designated.focusId = moved.id;
+  const drag = doAct(positions, kite, 16);
+  const markedHit = doAct(positions, designated, 50);
+  const mirror = C.create([kitUnit(0, ['mirror_trade']), kitUnit(1, [], { hp: 500 })], [kitUnit(0)], () => 0);
+  mirror.units[0].hp = 300;
+  mirror.units[1].hp = 400;
+  doAct(mirror, mirror.units[0], 32);
+  const gala = C.create([kitUnit(0, ['velvet_overture', 'finale', 'stay_seated'])], [kitUnit(0), kitUnit(1)], () => 0);
+  const rehearsal = doAct(gala, gala.units[0], 52);
+  const overtureAction = doAct(gala, gala.units[0], 56);
+  const finaleAction = doAct(gala, gala.units[0]);
+`);
+assert.equal(run('positions.layoutRevision'), 1);
+assert.equal(run('moved.slot'), 1);
+assert.equal(run('fixed.slot'), 2);
+assert.equal(run('drag.strikes[0].id'), run('moved.id'));
+assert.equal(run('markedHit.strikes[0].id'), run('moved.id'));
+assert.equal(run('mirror.units[0].hp'), 800);
+assert.equal(run('mirror.units[1].hp'), 150);
+assert.equal(run('rehearsal.label'), '普攻');
+assert.equal(run('overtureAction.label'), '红绒序曲');
+assert.equal(run('finaleAction.strikes.map(s => s.damage).join()'), '800,800');
+assert.equal(run('gala.units[0].hp'), 800);
+run(`
+  const oldRaven = JSON.parse(JSON.stringify(E.getSnapshot()));
+  oldRaven.talents = {root:true, tactics:true};
+  oldRaven.heroes.r01 = { ...E.newHero(), bond: 5, skills: {slash: 1, line: 3}, priority: ['line', 'slash'] };
+  E.loadSnapshot(oldRaven);
+`);
+assert.equal(run('E.heroes.r01.skills.dark_feather'), 1);
+assert.equal(run('E.heroes.r01.skills.skim'), 3);
+assert.equal(run('E.skillPriority("r01").join()'), 'skim');
+close(run('E.heroUnit("r01", 0).breakdown.speed.passive'), 1.2);
+assert.equal(run('E.setPriority("r01", ["dark_feather"])'), false);
+assert.equal(run('E.setPriority("r01", [])'), true);
+assert.equal(run('E.heroUnit("r01", 0).skills.length'), 0);
 console.log('Expedition action timing, character skills, loot, equipment, shop, progression, formation and saves passed.');

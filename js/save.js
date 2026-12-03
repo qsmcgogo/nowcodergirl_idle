@@ -14,6 +14,8 @@ const Save = {
     return {
       resources: Resources.getSnapshot(),
       challenge: Challenge.getSnapshot(),
+      language: LanguageCampaign.getSnapshot(),
+      programming: ProgrammingCampaign.getSnapshot(),
       expedition: typeof Expedition !== 'undefined' ? Expedition.getSnapshot() : null,
       attributes: Attributes.getSnapshot(),
       skilltree: SkillTree.getSnapshot(),
@@ -24,7 +26,7 @@ const Save = {
       cards: Cards.getSnapshot(),
       achievements: Achievements.getSnapshot(),
       lastUpdateTime: Game.lastUpdateTime,
-      version: 20
+      version: 21
     };
   },
 
@@ -60,6 +62,8 @@ const Save = {
       Resources.currentActivity = null;
     }
     Challenge.loadSnapshot(data.challenge);
+    LanguageCampaign.loadSnapshot(data.language);
+    ProgrammingCampaign.loadSnapshot(data.programming);
     Game.lastUpdateTime = Math.min(Date.now(), Number(data.lastUpdateTime) || Date.now());
     return true;
   },

@@ -36,6 +36,7 @@ const ExpeditionUi = {
       ['campaign-ticket-count', r.answerTickets, 'expedition-ticket-row', r.isCampaignUnlocked()],
       ['expedition-recruit-tickets', e.recruitTickets, 'expedition-recruit-row', e.isRecruitmentOpen()],
       ['rebirth-dust-owned', r.rebirthDust, 'expedition-dust-row', e.rebirthCount > 0],
+      ['transcend-points-owned', e.transcendPoints, 'expedition-transcend-row', e.transcendCount > 0],
       ['inspiration-power', r.inspiration, 'expedition-inspiration-row', e.rebirthCount > 0],
       ['expedition-cores', e.cores, 'expedition-core-row', e.salvageUnlocked || e.cores > 0]
     ];
@@ -102,17 +103,20 @@ const ExpeditionUi = {
       const n = index + 1;
       const canPlay = e.canSelectQuestion(this.stage, n);
       const isCleared = n <= (e.paperProgress[this.stage] || 0);
-      const label = question.boss ? `第 ${n} 题 · 最终首领` : question.name;
+      const milestone = question.boss && (this.stage === ExpeditionData.transcendence.firstPaper ? '超越' :
+        this.stage === ProgrammingCampaign.unlockPaper ? '编程' : '');
+      const unlocks = milestone === '超越' ? '超越、语文' : milestone;
+      const label = question.boss ? `第 ${n} 题 · 最终首领${unlocks ? ' · ' + unlocks : ''}` : question.name;
       return `<button type="button" data-question="${n}" class="route-stop ${isCleared ? 'cleared' : ''} ${question.boss ? 'boss' : ''}"
         aria-pressed="${n === this.question}" ${!canPlay || e.isFighting() ? 'disabled' : ''} aria-label="${label}" title="${label}">
-        <span>${String(n).padStart(2, '0')}</span>${question.boss ? '<small>首领</small>' : ''}</button>`;
+        <span>${String(n).padStart(2, '0')}</span>${question.boss ? `<small>${milestone || '首领'}</small>` : ''}</button>`;
     }).join('');
     this.replace('route', this.el('expedition-route'), route);
   },
 
   unitMarkup(unit, side, slot, selectable) {
     if (!unit) return '<div class="arena-empty" aria-hidden="true"></div>';
-    const id = side + slot;
+    const id = unit.id ?? side + slot;
     const traits = (unit.traits || []).map(trait => ExpeditionData.enemyTraits[trait]?.name).filter(Boolean).join(' · ');
     return `<article class="arena-unit ${unit.boss ? 'boss' : ''}" data-unit="${id}">
       ${selectable ? `<button type="button" class="arena-portrait arena-target" data-enemy-slot="${slot}" aria-pressed="false"
@@ -135,7 +139,8 @@ const ExpeditionUi = {
   updateArena(battle, preview) {
     const arena = this.el('expedition-arena');
     const caster = battle?.units.find(unit => unit.heroId === 'coder' && unit.skills.some(skill => skill.id === 'king_returns'));
-    if (!battle || this.arenaBattle !== battle) {
+    const newBattle = this.arenaBattle !== battle;
+    if (!battle || newBattle || this.arenaRevision !== battle.layoutRevision) {
       const team = Expedition.formation.flatMap((id, slot) => id ? [Expedition.heroUnit(id, slot)] : []);
       const markup = ['ally', 'enemy'].map(side => {
         const members = battle ? battle.units.filter(unit => unit.side === side) : side === 'ally' ? team : preview;
@@ -144,29 +149,32 @@ const ExpeditionUi = {
         return `<div class="arena-team ${side}">${order.map(slot =>
           this.unitMarkup(members.find(unit => unit.slot === slot), side, slot, side === 'enemy' && !!caster)).join('')}</div>`;
       });
-      if (battle) {
+      if (battle && newBattle) {
         this.signatures.arena = '';
         this.lastEvent = 0;
       }
       this.replace('arena', arena, markup.join('<div class="arena-divider" aria-hidden="true">×</div>'));
+      this.arenaRevision = battle?.layoutRevision;
     }
     this.arenaBattle = battle;
     if (!battle) return;
     for (const unit of battle.units) {
       const el = arena.querySelector(`[data-unit="${unit.id}"]`);
       el.classList.toggle('defeated', unit.hp <= 0);
+      el.classList.toggle('warded', !!unit.ward);
+      el.classList.toggle('taunting', !!unit.taunt);
       el.querySelector('.arena-hp').value = unit.hp;
       el.querySelector('.arena-hp').title = `${Math.ceil(unit.hp)} / ${Math.ceil(unit.maxHp)}`;
       el.querySelector('.arena-action').value = unit.gauge;
       const mp = el.querySelector('.arena-mp');
       if (mp) {
         mp.value = unit.mp;
-        mp.title = `${unit.mp} / ${unit.maxMp} MP`;
+        mp.title = `${Number(unit.mp.toFixed(2))} / ${unit.maxMp} MP`;
       }
       const button = el.querySelector('.arena-target');
       if (button) {
         button.disabled = !!battle.result || unit.hp <= 0 || caster.hp <= 0;
-        button.setAttribute('aria-pressed', String(caster.focusSlot === unit.slot && unit.hp > 0));
+        button.setAttribute('aria-pressed', String(caster.focusId === unit.id && unit.hp > 0));
       }
     }
     const fresh = battle.events.filter(event => event.seq > this.lastEvent);
@@ -197,8 +205,13 @@ const ExpeditionUi = {
     if (healed >= 0.05) float(actor.querySelector('.arena-heal'), `+${this.fmt(Math.round(healed * 10) / 10)}`);
     const show = strike => {
       if (this.arenaBattle !== battle) return;
-      const hit = unit(strike.id)?.querySelector('.arena-hit');
+      const recipient = unit(strike.id);
+      if (strike.restored >= 0.05 && recipient) {
+        float(recipient.querySelector('.arena-heal'), `+${this.fmt(Math.round(strike.restored * 10) / 10)}`);
+      }
+      const hit = recipient?.querySelector('.arena-hit');
       if (!hit) return;
+      if (strike.restored > 0 && !strike.damage) return;
       hit.classList.toggle('gauge-break', strike.gaugeBreak);
       float(hit, strike.damage ? `−${strike.damage}` : event.label);
     };
@@ -226,14 +239,15 @@ const ExpeditionUi = {
     this.set('expedition-start', this.question <= (e.paperProgress[this.stage] || 0) ? '再战' : '挑战');
     const winnings = result === 'win' ? [prefix + '胜利', settled.ticketAwarded && '角色招募券 +1',
       settled.inspirationAwarded && `灵感 +${settled.inspirationAwarded}`,
+      settled.coresAwarded && `晶核 +${settled.coresAwarded}`,
       settled.gearAwarded && ExpeditionGear.defs[settled.gearAwarded].name + ' +1'].filter(Boolean).join(' · ') : '';
     this.set('expedition-status', result === 'win' ? winnings :
       result === 'loss' ? prefix + '战败' : result === 'retreat' ? '已撤退' :
       active ? (battle?.events.at(-1)?.label || '交战中') : `${preview.length} 敌方单位`);
     this.set('expedition-clock', battle ? `${battle.elapsed.toFixed(1)}s` : '');
     const cap = ExpeditionData.extension.developmentCapPaper;
-    this.el('expedition-milestone').hidden = e.cleared < cap;
-    if (e.cleared >= cap) this.set('expedition-milestone-title', `第 ${cap} 卷已通关，达到当前版本的开发上限`);
+    this.el('expedition-milestone').hidden = e.cleared < cap || e.isTranscendenceOpen();
+    if (e.cleared >= cap) this.set('expedition-milestone-title', `第 ${cap} 卷已通关，进入进阶试卷`);
     this.updateRoute();
     this.updateArena(battle, preview);
   },
@@ -291,7 +305,32 @@ const ExpeditionUi = {
       case 'battle_growth': return `自身攻击、速度 +${power(0.10, 0.01)} · 不耗 ACT`;
       case 'timeout_combo': return `10 段 × ${power(0.10, 0.01)} · 每段 ACT −5% · 归零翻倍`;
       case 'king_returns': return `指定目标 · ${power(2, 0.20)} 伤害 · 防御 −20%`;
-      default: return ({ single: '单体', self: '自身', row: '一行', column: '一列', diagonal: '对角线', blast: '三格', all: '全体' })[ExpeditionData.skills[key].pattern];
+      case 'prism_echo': return `随机 3 敌 · ${power(1.16, 0.07)} 伤害 · 防御 −22%`;
+      case 'harmonic': return `全队 · 速度 +${power(0.18, 0.02)} · 攻击 +${power(0.12, 0.02)}`;
+      case 'origin_field': return `全队 · 防御 +${power(0.35, 0.04)} · ACT +${18 + step}%`;
+      case 'zero_return': return `全体敌人 · ${power(0.92, 0.08)} 伤害 · 攻击 −${power(0.25, 0.02)} · ACT −25%`;
+      default: {
+        const skill = Expedition.heroSkill(key, level), { passive } = skill;
+        if (passive) return `被动 · 攻击、速度 +${power(passive.attack, passive.growth)}`;
+        const percent = amount => `${Number((Math.abs(amount) * 100).toFixed(2))}%`;
+        const parts = [({ single: '单体', self: '自身', row: '一行', column: '一列', diagonal: '对角线', blast: '三格', all: skill.friendly ? '全队' : '全体敌人' })[skill.pattern]];
+        if (!skill.friendly) parts.push(`${percent(skill.power)} 伤害`);
+        if (skill.swap) parts.push(skill.swap === 'row' ? '同行换位' : '对角换位');
+        if (skill.swapHp) parts.push('交换血量比例');
+        if (skill.act) parts.push(`消耗 ${skill.act}% ACT`);
+        if (skill.selfCost) parts.push(`自损 ${percent(skill.selfCost)} 最大 HP`);
+        for (const effect of skill.effects) {
+          if ('gauge' in effect) parts.push(`ACT ${effect.gauge > 0 ? '+' : ''}${effect.gauge}%`);
+          else if (effect.stat) parts.push(`${this.statLabels[effect.stat]} ${effect.amount > 0 ? '+' : '−'}${percent(effect.amount)}`);
+          else if (effect.kind === 'heal') parts.push(`回复 ${percent(effect.amount)} 最大 HP`);
+          else if (effect.kind === 'mana') parts.push(`回复 ${effect.amount} MP`);
+          else if (effect.kind === 'taunt') parts.push(`嘲讽 ${effect.amount} 次`);
+          else if (effect.kind === 'ward') parts.push(`下一击伤害 −${percent(effect.amount)}`);
+          else if (effect.kind === 'charge') parts.push(`下次攻击 ×${effect.amount}`);
+          else if (effect.kind === 'hpCost') parts.push(`目标自损 ${percent(effect.amount)} 最大 HP`);
+        }
+        return parts.filter(Boolean).join(' · ');
+      }
     }
   },
 
@@ -299,8 +338,7 @@ const ExpeditionUi = {
     if (this.dragSlot != null) return;
     const e = Expedition, id = this.hero, hero = e.heroes[id], def = ExpeditionData.heroes[id];
     const stats = e.heroUnit(id, 0), cost = e.levelCost(id), shards = e.starCost(id);
-    const learned = def.skills.filter(key => hero.skills[key] > 0);
-    const tactics = e.canSetPriority(id), priority = hero.priority || learned;
+    const tactics = e.canSetPriority(id), priority = e.skillPriority(id);
     const busy = e.isFighting();
     this.el('btn-formation-editor').disabled = busy;
     const slots = e.formation.map((member, i) => {
@@ -312,15 +350,16 @@ const ExpeditionUi = {
     const tabs = Object.keys(e.heroes).map(member => `<button type="button" data-hero="${member}" aria-pressed="${member === id}">${ExpeditionData.heroes[member].name}</button>`).join('');
     const studyOrder = def.skillUnlockOrder || def.skills;
     const skillRows = !e.rebirthCount ? '' : [...priority, ...studyOrder.filter(key => !priority.includes(key))].map((key, i) => {
-      const skill = ExpeditionData.skills[key], on = priority.includes(key);
+      const on = priority.includes(key);
       const disabled = busy ? 'disabled' : '';
       const level = hero.skills[key] || 0, skillCost = e.skillCost(id, key);
+      const skill = e.heroSkill(key, level);
       const unlock = e.skillUnlockRebirth(id, key);
       const locked = e.rebirthCount < unlock;
-      const details = [this.skillSummary(key, level), skill.mp && `${skill.mp} MP`, skill.cooldown && `冷却 ${skill.cooldown} 回合`].filter(Boolean).join(' · ');
+      const details = [this.skillSummary(key, level), skill.mp && `${Number(skill.mp.toFixed(2))} MP`, skill.cooldown && `冷却 ${skill.cooldown} 回合`].filter(Boolean).join(' · ');
       return `<div><strong>${skill.name}${level ? ' Lv.' + level : ''}</strong><small>${details}</small>
         <button type="button" data-skill-learn="${key}" ${busy || skillCost == null || Resources.inspiration < skillCost ? 'disabled' : ''}>${locked ? `转生 ${unlock} 次解锁` : (level ? '升技' : '学习') + ' · 灵感 ' + this.fmt(skillCost)}</button>
-        ${tactics && level ? `<button type="button" data-priority="${key}" aria-label="提高${skill.name}优先级" ${!on || !i ? 'disabled' : disabled}>↑</button>
+        ${tactics && level && !skill.passive ? `<button type="button" data-priority="${key}" aria-label="提高${skill.name}优先级" ${!on || !i ? 'disabled' : disabled}>↑</button>
         <button type="button" data-toggle-skill="${key}" aria-pressed="${on}" ${disabled}>${on ? '启用' : '禁用'}</button>` : ''}</div>`;
     }).join('');
     const normalCost = e.skillCost(id, 'normal');
@@ -370,9 +409,9 @@ const ExpeditionUi = {
   },
 
   updateRecruitment() {
-    const e = Expedition, result = this.drawResult, data = ExpeditionData.recruitment;
+    const e = Expedition, result = this.drawResult;
     const hero = result && ExpeditionData.heroes[result.id];
-    const odds = Object.entries(data.tiers).map(([rarity, tier]) => `${rarity} ${Math.round(tier.chance * 100)}%`).join(' · ');
+    const odds = e.recruitmentTiers().map(({ rarity, chance }) => `${rarity} ${Number((chance * 100).toFixed(2))}%`).join(' · ');
     const html = `<div class="recruit-layout">
       <div class="recruit-display">${hero ? `${this.portrait(hero)}<strong>${hero.name} · ${hero.rarity}</strong><span>${result.isNew ? '加入队伍' : '碎片 +' + result.shards}</span>` : '<span class="recruit-symbol" aria-hidden="true">✦</span>'}</div>
       <button type="button" class="expedition-primary" data-draw ${e.isFighting() || !e.recruitTickets ? 'disabled' : ''}>招募 ×1</button>
@@ -396,6 +435,30 @@ const ExpeditionUi = {
     this.replace('talent', this.el('expedition-talent-detail'), `<div><h2>${d.name}</h2><p>${d.desc}</p></div>
       <span>${state === 'owned' ? '已激活' : req || `转生点 ${cost}`}</span>
       <button type="button" class="expedition-primary" data-learn ${state !== 'available' || Resources.rebirthDust < cost || e.isFighting() ? 'disabled' : ''}>研究</button>`);
+    this.updateTranscendTree();
+  },
+
+  updateTranscendTree() {
+    const e = Expedition, tree = this.el('expedition-transcend-tree');
+    tree.hidden = !e.transcendCount;
+    if (tree.hidden) return;
+    const defs = ExpeditionData.transcendence.nodes;
+    const nodes = Object.entries(defs).filter(([, d]) => e.cleared >= (d.paper || 0)).map(([id, d]) => {
+      const level = e.transcendNodes[id] || 0, cost = e.transcendNodeCost(id);
+      const status = cost != null ? `◆ ${this.fmt(cost)}` : level ? '已激活' : defs[d.parent]?.name || '未开放';
+      return `<button type="button" data-transcend-node="${id}" title="${d.desc}" ${cost == null || cost > e.transcendPoints || e.isFighting() ? 'disabled' : ''}>
+        <strong>${d.name}${d.growth ? ` Lv.${level}` : ''}</strong><small>${status}</small></button>`;
+    }).join('');
+    this.replace('transcendTree', tree, `<h2>超越科技</h2><div>${nodes}</div>`);
+  },
+
+  updateTranscendence() {
+    const e = Expedition, { paper, points } = e.transcendPreview();
+    this.replace('transcend', this.el('expedition-transcend'), `<div class="rebirth-expedition">
+      <dl><div><dt>已超越</dt><dd>${e.transcendCount} 次</dd></div>
+        <div><dt>所需试卷</dt><dd>${this.fmt(e.cleared)} / ${this.fmt(paper)}</dd></div>
+        <div><dt>获得超越点</dt><dd>+${this.fmt(points)}</dd></div></dl>
+      <button type="button" class="expedition-primary" data-transcend ${e.canTranscend() ? '' : 'disabled'}>超越</button></div>`);
   },
 
   updateRebirth() {
@@ -424,6 +487,8 @@ const ExpeditionUi = {
     rows.push(['星级', mult(part.stars)]);
     if (part.rebirth != null) rows.push(['转生', mult(part.rebirth)]);
     rows.push(['熟悉度', mult(unit.bond.multiplier)]);
+    if (part.transcend > 1) rows.push(['超越共鸣', mult(part.transcend)]);
+    if (part.passive > 1) rows.push(['角色被动', mult(part.passive)]);
     if (stat === 'defense') {
       const scale = ExpeditionCombat.DEFENSE_SCALE;
       const reduction = 1 - ExpeditionCombat.defenseFactor(unit.defense);
@@ -527,8 +592,7 @@ const ExpeditionUi = {
       else if (data.stat) this.showFormula(data.stat);
       else if (data.skillLearn) changed = e.learnSkill(this.hero, data.skillLearn);
       else if (data.toggleSkill || data.priority) {
-        const hero = e.heroes[this.hero];
-        const priority = [...(hero.priority || ExpeditionData.heroes[this.hero].skills.filter(key => hero.skills[key] > 0))];
+        const priority = e.skillPriority(this.hero);
         const key = data.toggleSkill || data.priority, i = priority.indexOf(key);
         if (data.toggleSkill) i >= 0 ? priority.splice(i, 1) : priority.push(key);
         else if (i > 0) [priority[i - 1], priority[i]] = [priority[i], priority[i - 1]];
@@ -552,6 +616,15 @@ const ExpeditionUi = {
     });
     this.el('expedition-talent-detail').addEventListener('click', event => {
       if (event.target.closest('[data-learn]')) persist(Expedition.learn(this.talent));
+    });
+    this.el('expedition-transcend-tree').addEventListener('click', event => {
+      const button = event.target.closest('[data-transcend-node]');
+      if (button) persist(Expedition.learnTranscendNode(button.dataset.transcendNode));
+    });
+    this.el('expedition-transcend').addEventListener('click', async event => {
+      if (!event.target.closest('[data-transcend]')) return;
+      if (!await DialogUi.confirm('转生点和全队熟悉度归零。已研究的科技、星级、技能、装备和试卷进度保留。', { title: '确认超越？', accept: '超越' })) return;
+      persist(Expedition.transcend());
     });
     this.el('expedition-rebirth').addEventListener('click', async event => {
       if (!event.target.closest('[data-rebirth]')) return;

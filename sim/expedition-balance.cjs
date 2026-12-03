@@ -2,17 +2,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const files = ['utils', 'resources', 'buildings', 'math_campaign', 'skilltree', 'achievements',
+const files = ['utils', 'resources', 'buildings', 'math_campaign', 'ranked_challenge', 'language_campaign', 'programming_campaign', 'skilltree', 'achievements',
   'attributes', 'exam', 'battle', 'card_effects', 'cards', 'challenge', 'rebirth',
-  'expedition/data', 'expedition/combat', 'expedition/equipment', 'expedition/progression', 'game', 'save'];
+  'expedition/role_kits', 'expedition/data', 'expedition/tactics', 'expedition/combat', 'expedition/equipment', 'expedition/progression', 'game', 'save'];
 const scripts = files.map(name => new vm.Script(fs.readFileSync(path.join(__dirname, '..', 'js', name + '.js'), 'utf8')));
 const simulate = new vm.Script(`
   (() => {
     const E = Expedition;
     const rest = seconds => Game.advanceTime(seconds, false);
-    const rarity = { '专属': 4, SR: 3, R: 2, N: 1 };
+    const rarity = { '专属': 4, UR: 6, SSR: 5, SR: 3, R: 2, N: 1 };
     const bought = [];
-    const budget = { initial: 60, retries: 2, retryWait: 90 };
+    const budget = late ? { initial: 300, retries: 3, retryWait: 600 } : { initial: 60, retries: 2, retryWait: 90 };
     const pickTeam = () => {
       const best = Object.keys(E.heroes).sort((a, b) => {
         const score = id => rarity[ExpeditionData.heroes[id].rarity] * 4 + E.heroes[id].stars * 2 + E.heroes[id].level;
@@ -93,34 +93,41 @@ const simulate = new vm.Script(`
     Game.init();
     for (let paper = 1; paper <= ExpeditionData.extension.benchmarkPapers; paper++) {
       let wall = checkPaper(paper);
-      if (wall && E.rebirthCount === 1 && E.canRebirth()) {
+      if (wall && E.rebirthCount < (late ? 6 : 2) && E.canRebirth() &&
+          (!late || E.rebirthPreview().multiplier > (E.lastRebirth?.multiplier || 1))) {
         reincarnate();
         wall = checkPaper(paper);
       }
       if (wall) return {
-        cleared: E.cleared, wall: { paper, question: wall }, reincarnations, boughtCores: bought.length,
+        cleared: E.cleared, wall: { paper, question: wall }, reincarnations, transcendences: E.transcendCount, boughtCores: bought.length,
         levels: E.formation.filter(Boolean).map(id => E.heroes[id].level)
       };
       if (paper === E.FIRST_REBIRTH_STAGE) {
         prepare();
         reincarnate();
       }
+      if (late && E.canTranscend()) {
+        E.transcend();
+        for (const id of ['resonance', 'memory', 'archive', 'forge', 'insight']) E.learnTranscendNode(id);
+      }
     }
-    return { cleared: E.cleared, wall: null, reincarnations };
+    return { cleared: E.cleared, wall: null, reincarnations, transcendences: E.transcendCount };
   })();
 `);
 
 const count = Math.max(1, Number(process.argv[2]) || 24);
+const late = process.argv.includes('--late');
 const results = Array.from({ length: count }, (_, index) => {
   let state = Math.imul(index + 1, 0x9e3779b9) >>> 0;
   const math = Object.create(Math);
   math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 0x100000000);
-  const context = vm.createContext({ Math: math, Date, console, btoa, atob,
+  const context = vm.createContext({ Math: math, Date, console, btoa, atob, late,
     localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 1, clearTimeout() {} });
   scripts.forEach(script => script.runInContext(context));
   return { seed: index + 1, ...simulate.runInContext(context) };
 });
 const twice = results.filter(result => result.reincarnations.length === 2).map(result => result.cleared).sort((a, b) => a - b);
-const totals = Object.fromEntries([...new Set(twice)].map(paper => [paper, twice.filter(value => value === paper).length]));
-console.log(JSON.stringify({ samples: count, twoRebirths: twice.length, lastBossCleared: totals,
-  medianLastBoss: twice.length ? twice[Math.floor(twice.length / 2)] : null, results }, null, 2));
+const papers = late ? results.map(result => result.cleared).sort((a, b) => a - b) : twice;
+const totals = Object.fromEntries([...new Set(papers)].map(paper => [paper, papers.filter(value => value === paper).length]));
+console.log(JSON.stringify({ samples: count, mode: late ? 'late' : 'standard', twoRebirths: twice.length, lastBossCleared: totals,
+  medianLastBoss: papers.length ? papers[Math.floor(papers.length / 2)] : null, results }, null, 2));

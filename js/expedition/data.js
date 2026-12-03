@@ -1,29 +1,27 @@
 const ExpeditionRoles = {
   N: { chance: 0.70, base: [14, 11, 96, 35], growth: [3.5, 2.5, 16, 1], ids: ['n01', 'n02', 'n03', 'n04', 'n05'] },
   R: { chance: 0.25, base: [16, 13, 104, 37], growth: [4, 3, 18, 1.1], ids: ['r01', 'r02', 'r03'] },
-  SR: { chance: 0.05, base: [18, 15, 114, 39], growth: [4.5, 3.5, 20, 1.2], ids: ['sr01', 'sr02'] }
+  SR: { chance: 0.05, base: [18, 15, 114, 39], growth: [4.5, 3.5, 20, 1.2], ids: ['sr01', 'sr02'] },
+  SSR: { chance: 0.012, unlock: 'archive', base: [24, 17, 130, 43], growth: [5.5, 4, 23, 1.35], ids: ['ssr01'] },
+  UR: { chance: 0.002, unlock: 'origin', base: [26, 24, 155, 44], growth: [6, 5, 26, 1.5], ids: ['ur01'] }
 };
 const ExpeditionRoleOverrides = {
-  n01: { name: '折尺', image: 'pics/roles/n01.png' },
-  n02: { name: '棉针', image: 'pics/roles/n02.png' },
-  n03: { name: '铆钉', image: 'pics/roles/n03.png' },
-  n04: { name: '火绳', image: 'pics/roles/n04.png' },
-  n05: { name: '纸鸢', image: 'pics/roles/n05.png' },
-  r01: { name: '血鸦', image: 'pics/roles/r01.png' },
-  r02: { name: '凌谱', image: 'pics/roles/r02.png' },
-  r03: { name: '镜弦', image: 'pics/roles/r03.png' },
-  sr01: { name: '二小姐', image: 'pics/roles/sr01.png' },
-  sr02: { name: '潮汐司书', image: 'pics/roles/sr02.png' }
+  ssr01: { name: '棱镜调律师', image: 'pics/roles/ssr01.png', skills: ['prism_echo', 'harmonic'] },
+  ur01: { name: '原点见证者', image: 'pics/roles/ur01.png', skills: ['origin_field', 'zero_return'] }
 };
 
 const ExpeditionData = {
   extension: {
     benchmarkPapers: 50,
     developmentCapPaper: 10,
+    softCurvePaper: 20,
+    enemyCurveWidth: 5,
+    trainingCurveWidth: 10,
     statsPerPaper: [1.28, 1.20, 1.30, 1.08],
     xpPerPaper: 1.27
   },
   skills: {
+    ...ExpeditionRoleKits.skills,
     no_ac: { name: '不许AC', power: 1.10, powerGrowth: 0.06, pattern: 'randomThree', mp: 10, cost: 8, effect: { gauge: -20 } },
     battle_growth: { name: '越战越强', friendly: true, pattern: 'self', instant: true, cooldown: 3, cost: 10,
       effects: [{ stat: 'attack', amount: 0.10, growth: 0.01, stack: true }, { stat: 'speed', amount: 0.10, growth: 0.01, stack: true }] },
@@ -31,8 +29,14 @@ const ExpeditionData = {
       mp: 20, cost: 12, effect: { gauge: -5 }, doubleOnGaugeBreak: true },
     king_returns: { name: '勤王归来', power: 2, powerGrowth: 0.20, pattern: 'designated', mp: 50,
       cost: 16, effect: { stat: 'defense', amount: -0.20 } },
-    slash: { name: '拆题斩', power: 1.45, pattern: 'single', cooldown: 3, cost: 8, powerGrowth: 0.08 },
-    line: { name: '并行演算', power: 0.82, pattern: 'row', cooldown: 3, cost: 10, powerGrowth: 0.06 },
+    prism_echo: { name: '折光回声', power: 1.16, powerGrowth: 0.07, pattern: 'randomThree', cooldown: 3,
+      cost: 12, effect: { stat: 'defense', amount: -0.22, duration: 6 } },
+    harmonic: { name: '共振校音', friendly: true, pattern: 'all', cooldown: 4, cost: 16,
+      effects: [{ stat: 'speed', amount: 0.18, growth: 0.02, duration: 6 }, { stat: 'attack', amount: 0.12, growth: 0.02, duration: 6 }] },
+    origin_field: { name: '原点校准', friendly: true, pattern: 'all', cooldown: 3, cost: 14,
+      effects: [{ stat: 'defense', amount: 0.35, growth: 0.04, duration: 7 }, { gauge: 18, growth: 1 }] },
+    zero_return: { name: '零界重写', power: 0.92, powerGrowth: 0.08, pattern: 'all', cooldown: 4, cost: 20,
+      effects: [{ stat: 'attack', amount: -0.25, growth: -0.02, duration: 7 }, { gauge: -25 }] },
     column: { name: '贯列', power: 1.1, pattern: 'column', cooldown: 3 },
     pierce: { name: '对角标记', power: 0.9, pattern: 'diagonal', cooldown: 3, effectGrowth: -0.025, effect: { stat: 'defense', amount: -0.25, duration: 8 } },
     guard: { name: '同阵共守', friendly: true, pattern: 'all', cooldown: 4, effectGrowth: 0.05, effect: { stat: 'defense', amount: 0.35, duration: 8 } },
@@ -48,11 +52,24 @@ const ExpeditionData = {
       skills: ['battle_growth', 'king_returns', 'timeout_combo', 'no_ac'],
       skillUnlockOrder: ['no_ac', 'battle_growth', 'timeout_combo', 'king_returns'] },
     ...Object.fromEntries(Object.entries(ExpeditionRoles).flatMap(([rarity, role]) =>
-      role.ids.map(id => [id, { name: id.toUpperCase(), base: role.base, growth: role.growth,
-        skills: ['slash', 'line'], ...ExpeditionRoleOverrides[id], rarity }])
+      role.ids.map(id => [id, { base: role.base, growth: role.growth, image: `pics/roles/${id}.png`,
+        normal: { power: 1, powerGrowth: 0.10, cost: 6 },
+        ...(ExpeditionRoleKits.roles[id] ? { mana: { max: 100, gain: 12 }, ...ExpeditionRoleKits.roles[id] } : ExpeditionRoleOverrides[id]), rarity }])
     ))
   },
   recruitment: { tiers: ExpeditionRoles, duplicateShards: 10 },
+  transcendence: {
+    firstPaper: 20, paperGrowth: 1.35,
+    nodes: {
+      archive: { name: '折光档案', cost: 2, desc: '解锁 SSR 角色招募' },
+      forge: { name: '星炉', cost: 2, desc: '解锁 SSR 远征装备掉落' },
+      insight: { name: '寻星', cost: 2, growth: 1.65, desc: '每级 R 及以上招募权重 +12%' },
+      memory: { name: '恒迹', cost: 2, growth: 1.65, desc: '每级远征思维力、专注力收益 ×1.15' },
+      resonance: { name: '共鸣', cost: 2, growth: 1.65, desc: '每级攻击、血量 ×1.35，独立乘区' },
+      origin: { name: '原点档案', parent: 'archive', paper: 35, cost: 7, desc: '解锁 UR 角色招募' },
+      horizon: { name: '界外星炉', parent: 'forge', paper: 35, cost: 7, desc: '解锁 UR 远征装备掉落' }
+    }
+  },
   coreShop: { basePrice: 60, priceStep: 30 },
   coderMilestones: { 3: 10, 5: 20, 7: 30, 10: 40 },
   questions: Array.from({ length: 10 }, (_, i) => ({
@@ -84,16 +101,18 @@ const ExpeditionData = {
     const count = this.stages.length;
     if (stage <= count) return this.stages[stage - 1];
     const steps = stage - count;
-    const baseline = this.extension.benchmarkPapers - count;
-    const curve = steps <= baseline ? steps : baseline + baseline * Math.log1p((steps - baseline) / baseline);
+    const baseline = this.extension.softCurvePaper - count;
+    const curve = width => steps <= baseline ? steps : baseline + width * Math.log1p((steps - baseline) / width);
+    const enemyPower = curve(this.extension.enemyCurveWidth);
+    const trainingPower = curve(this.extension.trainingCurveWidth);
     const base = this.stages.at(-1);
     const theme = this.stages[steps % count];
     const traits = [['anchored'], ['immune'], ['anchored', 'invert']][(steps - 1) % 3];
-    const scale = values => values.map((value, i) => Math.round(value * this.extension.statsPerPaper[i] ** curve));
+    const scale = values => values.map((value, i) => Math.round(value * this.extension.statsPerPaper[i] ** enemyPower));
     return {
       name: `进阶试卷 ${stage}`, image: theme.image, size: [4, 4],
       normal: scale(base.normal), boss: scale(base.boss), traits,
-      xp: base.xp.map(value => Math.round(value * this.extension.xpPerPaper ** curve))
+      xp: base.xp.map(value => Math.round(value * this.extension.xpPerPaper ** trainingPower))
     };
   },
   talents: {

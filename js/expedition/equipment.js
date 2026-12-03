@@ -15,12 +15,18 @@ const ExpeditionGear = {
     prism: { name: '裂解棱镜', rarity: 'SR', slot: 'weapon', stats: { attack: 7, speed: 2 } },
     plate: { name: '恒量甲片', rarity: 'SR', slot: 'armor', stats: { defense: 10, hp: 18 } },
     dial: { name: '矩阵表盘', rarity: 'SR', slot: 'accessory', stats: { speed: 4, hp: 10 } },
-    crest: { name: '幂之徽', rarity: 'SR', slot: 'accessory', stats: { attack: 4, defense: 4, speed: 3 } }
+    crest: { name: '幂之徽', rarity: 'SR', slot: 'accessory', stats: { attack: 4, defense: 4, speed: 3 } },
+    crossover: { name: '交域调音叉', rarity: 'SSR', slot: 'weapon', stats: { attack: 28, speed: 6 } },
+    originSeal: { name: '原点环印', rarity: 'UR', slot: 'accessory', stats: { attack: 22, defense: 25, hp: 75, speed: 9 } }
   },
   firstClear: ['pencil', 'sleeve', 'charm', 'nib', 'binder', 'bookmark', 'prism', 'plate', 'dial', 'crest'],
   extensionRewards: ['prism', 'plate', 'dial', 'crest'],
   dropRates: { N: 0.08, R: 0.021, SR: 0.004 },
-  sellPrices: { N: 30, R: 90, SR: 260 },
+  sellPrices: { N: 30, R: 90, SR: 260, SSR: 1400, UR: 6000 },
+  transcendDrops: [
+    { node: 'horizon', stage: 35, id: 'originSeal', chance: 0.00022 },
+    { node: 'forge', stage: 20, id: 'crossover', chance: 0.0014 }
+  ],
   catalog: {
     pencil: { price: 90 },
     sleeve: { price: 90 },
@@ -51,9 +57,14 @@ const ExpeditionGear = {
     return Object.entries(this.defs[id].stats).map(([key, value]) => `${this.statLabel[key]} +${value}`).join(' / ');
   },
 
-  roll(stage, rng) {
+  roll(stage, rng, nodes = {}) {
     const roll = rng();
     let ceiling = 0;
+    for (const drop of this.transcendDrops) {
+      if (!nodes[drop.node] || stage < drop.stage) continue;
+      ceiling += drop.chance;
+      if (roll < ceiling) return drop.id;
+    }
     for (const [rarity, chance] of Object.entries(this.dropRates)) {
       const pool = this.firstClear.slice(0, stage).filter(id => this.defs[id].rarity === rarity);
       if (!pool.length) continue;

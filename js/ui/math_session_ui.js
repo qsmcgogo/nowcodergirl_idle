@@ -21,19 +21,26 @@ const MathSessionUi = {
   reset() {
     this.session = null;
     this.lastResult = null;
+    this.renderedChoices = null;
   },
 
   hasRunningSession() {
     return !!(this.session && !this.session.ended);
   },
 
-  createSession(mode, stage) {
+  campaignFor(subject) {
+    if (subject === 'language') return LanguageCampaign;
+    if (subject === 'programming') return ProgrammingCampaign;
+    return MathCampaign;
+  },
+
+  createSession(mode, stage, subject = 'math') {
     const bonuses = Cards.getBonuses();
-    const questionQueue = mode === 'exam'
-      ? MathCampaign.generateQuestionBatch(stage, this.EXAM_QUESTION_BATCH_SIZE)
-      : [];
+    const campaign = this.campaignFor(subject);
+    const queued = mode === 'exam' || subject !== 'math';
+    const questionQueue = queued ? campaign.generateQuestionBatch(stage, this.EXAM_QUESTION_BATCH_SIZE) : [];
     return {
-      mode,
+      mode, subject,
       stage,
       timeLeft: 60 + (bonuses.challengeSeconds || 0),
       elapsed: 0,
@@ -42,9 +49,9 @@ const MathSessionUi = {
       bonuses,
       lastClock: performance.now(),
       correct: 0,
-      target: mode === 'exam' ? MathCampaign.examTarget(stage) : null,
+      target: mode === 'exam' ? campaign.examTarget(stage) : null,
       questionQueue,
-      question: mode === 'exam' ? questionQueue.shift() : MathCampaign.generateQuestion(stage),
+      question: queued ? questionQueue.shift() : MathCampaign.generateQuestion(stage),
       feedback: '',
       feedbackType: '',
       ended: false
@@ -53,10 +60,11 @@ const MathSessionUi = {
 
   takeNextQuestion() {
     if (!this.session) return null;
-    if (this.session.mode === 'exam') {
+    if (this.session.mode === 'exam' || this.session.subject !== 'math') {
       if (!Array.isArray(this.session.questionQueue)) this.session.questionQueue = [];
       if (this.session.questionQueue.length === 0) {
-        this.session.questionQueue.push(...MathCampaign.generateQuestionBatch(
+        const campaign = this.campaignFor(this.session.subject);
+        this.session.questionQueue.push(...campaign.generateQuestionBatch(
           this.session.stage,
           this.EXAM_QUESTION_BATCH_SIZE
         ));
@@ -76,15 +84,29 @@ const MathSessionUi = {
 
   startExam() {
     if (this.getSelectedSubject?.() !== 'math' || !Resources.isCampaignUnlocked()) return;
-    if (Resources.answerTickets <= 0) {
-      DialogUi.alert('兑换答题券后再来试试。', { title: '答题券不足' });
-      return;
-    }
-    Resources.answerTickets -= 1;
+    if (!this.spendAnswerTicket()) return;
     this.lastResult = null;
     this.session = this.createSession('exam', Challenge.selected);
     this.refreshUI?.();
     setTimeout(() => document.getElementById('math-answer-input')?.focus(), 0);
+  },
+
+  spendAnswerTicket() {
+    if (Resources.answerTickets <= 0) {
+      DialogUi.alert('兑换答题券后再来试试。', { title: '答题券不足' });
+      return false;
+    }
+    Resources.answerTickets--;
+    return true;
+  },
+
+  startChoiceSession(mode, subject) {
+    const campaign = this.campaignFor(subject);
+    if (!campaign.isUnlocked() || this.hasRunningSession() || (mode === 'exam' && !this.spendAnswerTicket())) return;
+    this.lastResult = null;
+    this.session = this.createSession(mode, campaign.rank, subject);
+    this.refreshUI?.();
+    document.querySelector('#challenge-answer-choices button:not(:disabled)')?.focus();
   },
 
   finishSession(message, type = 'success') {
@@ -99,7 +121,7 @@ const MathSessionUi = {
     if (!this.session || this.session.mode !== 'practice') return;
     const gained = Resources.getMathPracticeTimeSand(this.session.stage, this.session.correct, this.session.bonuses);
     Resources.addTimeSand(gained);
-    Achievements.achieved.challenge_math_first = true;
+    if (this.session.subject === 'math') Achievements.achieved.challenge_math_first = true;
     this.finishSession(`+${gained} 时间之砂`, 'success');
   },
 
@@ -112,8 +134,11 @@ const MathSessionUi = {
     if (!this.session || this.session.mode !== 'exam') return;
     const gained = this.getExamTimeSandReward();
     Resources.addTimeSand(gained);
-    const improved = Challenge.complete(this.session.stage, this.session.elapsed + this.session.penaltyTotal);
-    this.onRankAdvance?.(Resources.mathStage);
+    const time = this.session.elapsed + this.session.penaltyTotal;
+    const math = this.session.subject === 'math';
+    const campaign = math ? Challenge : this.campaignFor(this.session.subject);
+    const improved = campaign.complete(this.session.stage, time);
+    if (math) this.onRankAdvance?.(Resources.mathStage);
     this.finishSession(`${improved ? '新纪录' : '通过'} · +${gained} 时间之砂`, 'success');
     Save.saveToCache();
   },
@@ -153,7 +178,7 @@ const MathSessionUi = {
 
   submitAnswer() {
     this.tick();
-    if (!this.session || this.session.ended || !this.session.question) return;
+    if (!this.session || this.session.ended || this.session.subject !== 'math' || !this.session.question) return;
     const input = document.getElementById('math-answer-input');
     if (!input) return;
     const value = input.value.trim();
@@ -161,6 +186,19 @@ const MathSessionUi = {
     const answer = Number(value);
     const isCorrect = Number.isFinite(answer) && answer === this.session.question.answer;
     input.value = '';
+    this.gradeAnswer(isCorrect);
+  },
+
+  submitChoice(action) {
+    this.tick();
+    const question = this.session?.question;
+    if (!question?.choices?.includes(action)) return;
+    const result = this.session.subject === 'programming' ? ProgrammingCampaign.execute(question, action) : action === question.answer;
+    if (result == null) this.refreshUI?.();
+    else this.gradeAnswer(result);
+  },
+
+  gradeAnswer(isCorrect) {
     this.animateAnswer(isCorrect, Math.min(this.session.timeLeft, this.session.penalty));
 
     if (isCorrect) {
@@ -209,22 +247,58 @@ const MathSessionUi = {
     const exprEl = document.getElementById('math-question-expression');
     const feedbackEl = document.getElementById('math-session-feedback');
     const input = document.getElementById('math-answer-input');
+    const answerForm = document.getElementById('math-answer-form');
+    const choicesEl = document.getElementById('challenge-answer-choices');
+    const retryBtn = document.getElementById('btn-retry-puzzle');
     const submitBtn = document.querySelector('#math-answer-form button[type="submit"]');
     const endBtn = document.getElementById('btn-end-math-session');
+    const math = this.session.subject === 'math';
+    const programming = this.session.subject === 'programming';
 
     if (modeEl) modeEl.textContent = this.session.mode === 'exam' ? '考试' : '练习';
     if (titleEl) {
       const targetText = this.session.mode === 'exam' ? ` · 目标 ${this.session.target} 题` : '';
-      titleEl.textContent = `${MathCampaign.getStageLabel(this.session.stage)} · ${MathCampaign.getStageTitle(this.session.stage)}${targetText}`;
+      const title = math ? `${MathCampaign.getStageLabel(this.session.stage)} · ${MathCampaign.getStageTitle(this.session.stage)}` :
+        `${programming ? '编程' : '语文'} · ${MathCampaign.rankName(this.session.stage)}`;
+      titleEl.textContent = title + targetText;
     }
     if (timeEl) timeEl.textContent = this.session.timeLeft.toFixed(1) + 's';
     if (correctEl) correctEl.textContent = this.session.mode === 'exam'
       ? `${this.session.correct}/${this.session.target}`
       : String(this.session.correct);
     if (sourceEl && this.session.question) {
-      sourceEl.textContent = `${this.session.question.sourceLabel} · ${this.session.question.sourceTitle}`;
+      const { sourceLabel, sourceTitle } = this.session.question;
+      sourceEl.textContent = sourceLabel ? `${sourceLabel} · ${sourceTitle}` : sourceTitle;
     }
-    if (exprEl && this.session.question) exprEl.innerHTML = this.session.question.html;
+    if (exprEl && this.session.question) {
+      if (math) exprEl.innerHTML = this.session.question.html;
+      else exprEl.textContent = this.session.question.text;
+    }
+    if (answerForm) answerForm.hidden = !math;
+    if (retryBtn) {
+      retryBtn.hidden = !programming;
+      retryBtn.disabled = !programming || this.session.question.limit === this.session.question.remaining;
+    }
+    if (choicesEl) {
+      choicesEl.hidden = math;
+      if (!math && this.renderedChoices !== this.session.question) {
+        this.renderedChoices = this.session.question;
+        const previousIndex = [...choicesEl.children].indexOf(document.activeElement);
+        choicesEl.replaceChildren(...this.session.question.choices.map(action => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.action = action;
+          button.textContent = programming ? ProgrammingCampaign.operations[action].name : action;
+          return button;
+        }));
+        if (previousIndex >= 0) choicesEl.children[previousIndex]?.focus();
+      }
+      if (programming) for (const button of choicesEl.children) {
+        const next = ProgrammingCampaign.preview(this.session.question.value, button.dataset.action);
+        button.disabled = next == null;
+        button.title = next == null ? '不可执行' : `→ ${next}`;
+      }
+    }
     if (feedbackEl) {
       feedbackEl.textContent = this.session.feedback || '';
       feedbackEl.className = 'math-session-feedback' + (this.session.feedbackType ? ' ' + this.session.feedbackType : '');
@@ -241,6 +315,19 @@ const MathSessionUi = {
     const btnEndMathSession = document.getElementById('btn-end-math-session');
     if (btnStartMathPractice) btnStartMathPractice.addEventListener('click', () => this.startPractice());
     if (btnStartMathExam) btnStartMathExam.addEventListener('click', () => this.startExam());
+    for (const subject of ['language', 'programming']) for (const mode of ['practice', 'exam']) {
+      document.getElementById(`btn-start-${subject}-${mode}`)?.addEventListener('click', () => this.startChoiceSession(mode, subject));
+    }
+    document.getElementById('challenge-answer-choices')?.addEventListener('click', event => {
+      const button = event.target.closest('[data-action]');
+      if (button) this.submitChoice(button.dataset.action);
+    });
+    document.getElementById('btn-retry-puzzle')?.addEventListener('click', () => {
+      this.tick();
+      if (this.session?.subject !== 'programming') return;
+      ProgrammingCampaign.retry(this.session.question);
+      this.refreshUI?.();
+    });
     if (mathAnswerForm) {
       mathAnswerForm.addEventListener('submit', (e) => {
         e.preventDefault();

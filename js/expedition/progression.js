@@ -20,6 +20,9 @@ const Expedition = {
     this.salvageUnlocked = false;
     this.rebirthCount = 0;
     this.lastRebirth = null;
+    this.transcendCount = 0;
+    this.transcendPoints = 0;
+    this.transcendNodes = {};
     this.battle = null;
     this.lastDrop = null;
     this.gearBag = {};
@@ -97,10 +100,19 @@ const Expedition = {
 
   isRecruitmentOpen() { return this.cleared >= 1; },
 
+  recruitmentTiers() {
+    const boost = 1 + 0.12 * (this.transcendNodes.insight || 0);
+    const active = Object.entries(ExpeditionData.recruitment.tiers)
+      .filter(([, tier]) => !tier.unlock || this.transcendNodes[tier.unlock])
+      .map(([rarity, tier]) => ({ rarity, ...tier, chance: tier.chance * (rarity === 'N' ? 1 : boost) }));
+    const total = active.reduce((sum, tier) => sum + tier.chance, 0);
+    return active.map(tier => ({ ...tier, chance: tier.chance / total }));
+  },
+
   draw(rng = Math.random) {
     if (this.isFighting() || !this.isRecruitmentOpen() || this.recruitTickets < 1) return null;
-    const { tiers, duplicateShards } = ExpeditionData.recruitment;
-    const entries = Object.values(tiers);
+    const { duplicateShards } = ExpeditionData.recruitment;
+    const entries = this.recruitmentTiers();
     let roll = rng();
     const tier = entries.find(({ chance }) => {
       if (roll < chance) return true;
@@ -192,7 +204,7 @@ const Expedition = {
       return true;
     }
     hero.skills[skill] = (hero.skills[skill] || 0) + 1;
-    if (hero.skills[skill] === 1 && hero.priority && !hero.priority.includes(skill)) hero.priority.push(skill);
+    if (hero.skills[skill] === 1 && hero.priority && !ExpeditionData.skills[skill].passive && !hero.priority.includes(skill)) hero.priority.push(skill);
     return true;
   },
 
@@ -210,8 +222,15 @@ const Expedition = {
 
   canSetPriority(id) { return !!this.talents.tactics && this.familiarity(id).level >= 2; },
 
+  skillPriority(id) {
+    const hero = this.heroes[id], role = ExpeditionData.heroes[id];
+    if (!hero) return [];
+    const order = this.canSetPriority(id) && Array.isArray(hero.priority) ? hero.priority : role.combatOrder || role.skills;
+    return order.filter(key => hero.skills[key] > 0 && !ExpeditionData.skills[key].passive);
+  },
+
   setPriority(id, priority) {
-    const available = Object.keys(this.heroes[id]?.skills || {});
+    const available = Object.keys(this.heroes[id]?.skills || {}).filter(key => !ExpeditionData.skills[key]?.passive);
     if (this.isFighting() || !this.canSetPriority(id) || !Array.isArray(priority) ||
         new Set(priority).size !== priority.length || !priority.every(skill => available.includes(skill))) return false;
     this.heroes[id].priority = [...priority];
@@ -268,40 +287,45 @@ const Expedition = {
     return true;
   },
 
+  heroSkill(key, level) {
+    const skill = ExpeditionData.skills[key], steps = Math.max(0, level - 1);
+    const effects = (skill.effects || (skill.effect ? [skill.effect] : [])).map(base => {
+      const field = 'gauge' in base ? 'gauge' : 'amount';
+      return { ...base, [field]: base[field] + steps * (base.growth ?? skill.effectGrowth ?? 0) };
+    });
+    const baseMp = skill.mp || 0, floor = skill.mpMin || 0, gap = baseMp - floor;
+    const mp = skill.mpReduction && gap > 0 ? floor + gap * (1 - skill.mpReduction / gap) ** steps : baseMp;
+    return { id: key, ...skill, effects, power: (skill.power ?? 1) + steps * (skill.powerGrowth || 0), mp };
+  },
+
   heroUnit(id, slot, bonuses = Cards.getBonuses()) {
     const def = ExpeditionData.heroes[id], hero = this.heroes[id], t = this.talents;
     const gear = ExpeditionGear.totals(hero.equipment);
     const [atk, defn, health, act] = def.base.map((base, i) => base + def.growth[i] * (hero.level - 1));
     const stars = 1.05 ** hero.stars;
     const rebirth = this.lastRebirth?.multiplier || 1;
+    const transcend = 1.35 ** (this.transcendNodes.resonance || 0);
     const bond = this.familiarity(id);
+    const passive = stat => Object.entries(hero.skills).reduce((factor, [key, level]) => {
+      const perk = ExpeditionData.skills[key]?.passive;
+      return perk?.[stat] ? factor * (1 + perk[stat] + (level - 1) * perk.growth) : factor;
+    }, 1);
     const breakdown = {
       attack: { base: atk, gear: gear.attack, tech: (t.root ? 2 : 0) + (t.edge ? 5 : 0), flat: bonuses.atkFlat || 0,
-        percent: 1 + (bonuses.atkPercent || 0) / 100, stars, rebirth },
+        percent: 1 + (bonuses.atkPercent || 0) / 100, stars, rebirth, transcend, passive: passive('attack') },
       hp: { base: health, gear: gear.hp, tech: (t.root ? 8 : 0) + (t.guard ? 15 : 0) + (t.resolve ? 30 : 0), flat: bonuses.hpFlat || 0,
-        percent: 1 + (bonuses.hpPercent || 0) / 100, stars, rebirth },
+        percent: 1 + (bonuses.hpPercent || 0) / 100, stars, rebirth, transcend },
       defense: { base: defn, gear: gear.defense, tech: t.guard ? 10 : 0, flat: bonuses.defenseFlat || 0, stars },
-      speed: { base: act, gear: gear.speed, tech: t.tempo ? 4 : 0, percent: 1 + (bonuses.battleSpeed || 0) / 100, stars }
+      speed: { base: act, gear: gear.speed, tech: t.tempo ? 4 : 0, percent: 1 + (bonuses.battleSpeed || 0) / 100, stars, passive: passive('speed') }
     };
-    const total = ({ base, gear, tech, flat = 0, percent = 1, stars, rebirth = 1 }) =>
-      (base + gear + tech + flat) * percent * stars * rebirth * bond.multiplier;
-    const priority = this.canSetPriority(id) && Array.isArray(hero.priority) ? hero.priority : def.skills;
+    const total = ({ base, gear, tech, flat = 0, percent = 1, stars, rebirth = 1, transcend = 1, passive = 1 }) =>
+      (base + gear + tech + flat) * percent * stars * rebirth * bond.multiplier * transcend * passive;
     const normalPower = (def.normal?.power ?? 1) + (hero.normalLevel - 1) * (def.normal?.powerGrowth || 0);
     return { heroId: id, name: def.name, image: def.image, rarity: def.rarity, slot,
       attack: total(breakdown.attack), defense: total(breakdown.defense), hp: total(breakdown.hp), speed: total(breakdown.speed),
       perks: bonuses, breakdown, bond, modifierSoftCaps: def.modifierSoftCaps,
       normalPower, maxMp: def.mana?.max, mpGain: def.mana?.gain,
-      skills: priority.filter(key => hero.skills[key] > 0).map(key => {
-        const skill = ExpeditionData.skills[key];
-        const steps = hero.skills[key] - 1;
-        const effects = (skill.effects || (skill.effect ? [skill.effect] : [])).map(base => {
-          const effect = { ...base };
-          const field = 'gauge' in effect ? 'gauge' : 'amount';
-          effect[field] += steps * (effect.growth ?? skill.effectGrowth ?? 0);
-          return effect;
-        });
-        return { id: key, ...skill, effects, power: (skill.power ?? 1) + steps * (skill.powerGrowth || 0) };
-      }) };
+      skills: this.skillPriority(id).map(key => this.heroSkill(key, hero.skills[key])) };
   },
 
   canSelectPaper(stage) {
@@ -366,11 +390,13 @@ const Expedition = {
   },
 
   focusEnemy(slot) {
-    if (!this.isFighting() || !this.battle.units.some(unit => unit.side === 'enemy' && unit.slot === slot && unit.hp > 0)) return false;
+    if (!this.isFighting()) return false;
+    const target = this.battle.units.find(unit => unit.side === 'enemy' && unit.slot === slot && unit.hp > 0);
+    if (!target) return false;
     const caster = this.battle.units.find(unit => unit.heroId === 'coder' && unit.hp > 0 &&
       unit.skills.some(skill => skill.id === 'king_returns'));
     if (!caster) return false;
-    caster.focusSlot = caster.focusSlot === slot ? null : slot;
+    caster.focusId = caster.focusId === target.id ? null : target.id;
     return true;
   },
 
@@ -401,10 +427,14 @@ const Expedition = {
     this.addTraining(stage.xp, 2);
     if (this.cleared >= 2) Resources.addAnswerTickets(1);
     this.heroes.coder.shards += ExpeditionData.coderMilestones[this.cleared] || (this.cleared > 10 && this.cleared % 5 === 0 ? 40 : 0);
+    if (this.cleared > ExpeditionData.transcendence.firstPaper) {
+      battle.coresAwarded = 2 + Math.floor((this.cleared - ExpeditionData.transcendence.firstPaper - 1) / 2);
+      this.cores += battle.coresAwarded;
+    }
   },
 
   addTraining([thinking, focus], count) {
-    const ratio = CardEffects.multiplier('personalRate');
+    const ratio = CardEffects.multiplier('personalRate') * 1.15 ** (this.transcendNodes.memory || 0);
     Resources.thinkingPower += thinking * count * ratio;
     Resources.focusPower += focus * count * ratio;
   },
@@ -427,7 +457,7 @@ const Expedition = {
       drops.focus += varied(base[1]);
       drops.cards += rollCount(0.045 + stage * 0.003);
       if (this.salvageUnlocked) drops.cores += rollCount(0.15 + stage * 0.02);
-      const gear = ExpeditionGear.roll(stage, rng);
+      const gear = ExpeditionGear.roll(stage, rng, this.transcendNodes);
       if (gear) {
         this.addGear(gear);
         drops.equipment[gear] = (drops.equipment[gear] || 0) + 1;
@@ -482,11 +512,47 @@ const Expedition = {
     return true;
   },
 
+  isTranscendenceOpen() { return this.cleared >= ExpeditionData.transcendence.firstPaper; },
+
+  transcendPreview() {
+    const { firstPaper, paperGrowth } = ExpeditionData.transcendence;
+    const paper = Math.ceil(firstPaper * paperGrowth ** this.transcendCount);
+    return { paper, points: 2 + this.transcendCount };
+  },
+
+  canTranscend() { return !this.isFighting() && this.cleared >= this.transcendPreview().paper; },
+
+  transcend() {
+    if (!this.canTranscend()) return false;
+    this.transcendPoints += this.transcendPreview().points;
+    this.transcendCount++;
+    Resources.rebirthDust = 0;
+    Object.values(this.heroes).forEach(hero => { hero.bond = 0; });
+    return true;
+  },
+
+  transcendNodeCost(id) {
+    const defs = ExpeditionData.transcendence.nodes;
+    if (!Object.hasOwn(defs, id) || !this.transcendCount) return null;
+    const node = defs[id], level = this.transcendNodes[id] || 0;
+    if (this.cleared < (node.paper || 0) || (node.parent && !this.transcendNodes[node.parent]) || (level && !node.growth)) return null;
+    return Math.ceil(node.cost * (node.growth || 1) ** level);
+  },
+
+  learnTranscendNode(id) {
+    const cost = this.transcendNodeCost(id);
+    if (this.isFighting() || !Number.isFinite(cost) || this.transcendPoints < cost) return false;
+    this.transcendPoints -= cost;
+    this.transcendNodes[id] = 1 + (this.transcendNodes[id] || 0);
+    return true;
+  },
+
   getSnapshot() {
     const { cleared, farmElapsed, heroes, formation, talents, cores, salvageUnlocked, rebirthCount, lastRebirth, recruitTickets, draws, claimedBossTickets } = this;
     return { cleared, farmElapsed, heroes, formation, talents, cores, salvageUnlocked, rebirthCount, lastRebirth,
       recruitTickets, draws, claimedBossTickets, gearBag: this.gearBag, shopPurchases: this.shopPurchases, corePurchases: this.corePurchases,
-      paperProgress: this.paperProgress, encounterSeed: this.encounterSeed };
+      paperProgress: this.paperProgress, encounterSeed: this.encounterSeed,
+      transcendCount: this.transcendCount, transcendPoints: this.transcendPoints, transcendNodes: this.transcendNodes };
   },
 
   loadSnapshot(snapshot, legacy = {}) {
@@ -525,6 +591,14 @@ const Expedition = {
     this.corePurchases = n(snapshot.corePurchases);
     this.farmElapsed = Math.max(0, Math.min(this.INTERVAL - 0.000001, Number(snapshot.farmElapsed) || 0));
     this.rebirthCount = n(snapshot.rebirthCount);
+    this.transcendCount = this.isTranscendenceOpen() ? n(snapshot.transcendCount) : 0;
+    if (this.transcendCount) {
+      this.transcendPoints = n(snapshot.transcendPoints);
+      for (const [id, node] of Object.entries(ExpeditionData.transcendence.nodes)) {
+        const level = n(snapshot.transcendNodes?.[id], node.growth ? Number.MAX_SAFE_INTEGER : 1);
+        if (level && this.cleared >= (node.paper || 0) && (!node.parent || this.transcendNodes[node.parent])) this.transcendNodes[id] = level;
+      }
+    }
     this.recruitTickets = n(snapshot.recruitTickets);
     this.draws = n(snapshot.draws);
     this.claimedBossTickets = Array.isArray(snapshot.claimedBossTickets)
@@ -544,7 +618,8 @@ const Expedition = {
     for (const [id, def] of Object.entries(ExpeditionData.heroes)) {
       const saved = snapshot.heroes?.[id];
       if (!saved && id !== 'coder') continue;
-      const oldKeys = id === 'coder' ? { no_ac: 'slash', timeout_combo: 'line' } : {};
+      const oldKeys = id === 'coder' ? { no_ac: 'slash', timeout_combo: 'line' } : ExpeditionRoleKits.roles[id] ?
+        { [def.skills[0]]: 'slash', [def.skills[1]]: 'line' } : {};
       const savedLevel = key => saved?.skills?.[key] ?? saved?.skills?.[oldKeys[key]];
       const skills = Object.fromEntries(def.skills.filter(key => n(savedLevel(key)) > 0)
         .map(key => [key, n(savedLevel(key))]));
@@ -556,7 +631,7 @@ const Expedition = {
       this.heroes[id] = { level: Math.max(1, n(saved?.level)), bond: n(saved?.bond), skills,
         stars: n(saved?.stars), shards: n(saved?.shards),
         normalLevel: Math.max(1, n(saved?.normalLevel ?? (id === 'coder' ? saved?.skills?.slash : 1))), equipment,
-        priority: Array.isArray(migratedPriority) ? [...new Set(migratedPriority.filter(key => def.skills.includes(key)))] : null };
+        priority: Array.isArray(migratedPriority) ? [...new Set(migratedPriority.filter(key => def.skills.includes(key) && !ExpeditionData.skills[key].passive))] : null };
     }
     const used = new Set();
     this.formation = [0, 1, 2, 3].map(slot => {

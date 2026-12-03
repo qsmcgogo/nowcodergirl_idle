@@ -71,7 +71,7 @@ const ShopUi = {
         const def = ExpeditionGear.defs[id];
         if (!def) return;
         const buying = this.mode === 'buy';
-        if (!buying && def.rarity === 'SR' && !await DialogUi.confirm(
+        if (!buying && ['SR', 'SSR', 'UR'].includes(def.rarity) && !await DialogUi.confirm(
           `出售「${def.name}」可获得 ${ExpeditionGear.sellPrice(id)} 时间之砂。`, { title: '出售装备？', accept: '出售' })) return;
         if (!(buying ? Expedition.buyGear(id) : Expedition.sellGear(id))) return;
         Save.saveToCache();

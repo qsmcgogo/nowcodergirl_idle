@@ -1088,6 +1088,10 @@ body {
 .math-region-card .challenge-regions { padding-bottom: 0; }
 .math-region-card .region-recent:empty, .math-region-card .region-loot-list:empty { display: none; }
 .campaign-hub-view.session-active .math-region-card { display: none; }
+.language-region-card { min-height: auto; background: #2a2923; border-color: #555140; }
+.language-region-card .campaign-subject-detail { padding-bottom: 0; }
+.programming-region-card { background: #233031; border-color: #395255; }
+.campaign-locked-subject-card.language-lock { width: min(100%, 380px); }
 
 .campaign-hub-header {
   display: flex;
@@ -1463,6 +1467,12 @@ body {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.55rem;
 }
+.math-answer-form[hidden], .language-choices[hidden] { display: none; }
+.language-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.language-choices button { min-height: 50px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); color: var(--text); font: inherit; font-size: 20px; cursor: pointer; }
+.language-choices button:hover, .language-choices button:focus-visible { border-color: var(--accent); color: var(--accent); }
+.language-choices button:disabled { opacity: 0.45; cursor: default; }
+.challenge-session-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 .math-answer-form input {
   min-width: 0;

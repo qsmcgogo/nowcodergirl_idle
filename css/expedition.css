@@ -136,7 +136,12 @@
 .role-placeholder { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border: 1px solid #718a79; border-radius: 6px; background: #1c2c25; color: #ade1c3; font-weight: 800; }
 .role-placeholder[data-rarity="R"] { border-color: #69a2b2; background: #203037; color: #a1d8e7; }
 .role-placeholder[data-rarity="SR"] { border-color: #c2926c; background: #382923; color: #eac18e; }
+.role-placeholder[data-rarity="SSR"] { border-color: #c69bdd; background: #322438; color: #e7baf6; }
+.role-placeholder[data-rarity="UR"] { border-color: #ebc688; background: #392e22; color: #fbd899; }
 .arena-unit.boss .arena-portrait { outline: 1px solid var(--exp-coral); outline-offset: -1px; border-radius: 6px; }
+.arena-unit.warded .arena-portrait { box-shadow: 0 0 0 1px #85cddd; border-radius: 6px; }
+.arena-unit.taunting .arena-portrait { box-shadow: 0 0 0 1px #eac18e; border-radius: 6px; }
+.arena-unit.warded.taunting .arena-portrait { box-shadow: 0 0 0 1px #85cddd, 0 0 0 3px #eac18e; }
 .arena-unit .arena-target[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
 .arena-unit > strong { min-height: 2em; display: grid; place-items: center; text-align: center; font-size: 11px; line-height: 1.05; overflow-wrap: anywhere; }
 .arena-unit.defeated { opacity: 0.28; }
@@ -233,6 +238,8 @@ progress::-moz-progress-bar { background: currentColor; border-radius: 2px; }
 .shop-rarity { min-width: 1.8em; color: var(--success); font-size: 12px; }
 .shop-rarity[data-rarity="R"] { color: #a1d8e7; }
 .shop-rarity[data-rarity="SR"] { color: var(--accent); }
+.shop-rarity[data-rarity="SSR"] { color: #e7baf6; }
+.shop-rarity[data-rarity="UR"] { color: #fbd899; }
 .shop-result { display: block; min-height: 1.3em; margin-top: 8px; }
 @media (max-width: 420px) {
   .shop-row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -266,6 +273,12 @@ progress::-moz-progress-bar { background: currentColor; border-radius: 2px; }
 .recruit-display .recruit-symbol { font-size: 70px; color: var(--accent); }
 .rebirth-expedition { max-width: 400px; display: grid; gap: 9px; justify-items: start; }
 .rebirth-expedition dl { width: 100%; border-block: 1px solid var(--border); padding-top: 10px; }
+.transcend-tree { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 14px; }
+.transcend-tree h2 { font-size: 15px; margin-bottom: 10px; }
+.transcend-tree > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 7px; }
+.transcend-tree button { min-height: 56px; display: grid; align-content: center; justify-items: start; gap: 3px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: #202920; color: var(--text); text-align: left; cursor: pointer; }
+.transcend-tree button:disabled { opacity: 0.65; cursor: default; }
+.transcend-tree small { color: var(--text-muted); }
 .math-focus .expedition-header, .math-focus .expedition-resources, .math-focus-page .save-menu { display: none; }
 .expedition-shell.math-focus { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; padding-top: 20px; }
 .expedition-shell.math-focus .campaign-display { margin-inline: auto; }

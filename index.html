@@ -22,6 +22,7 @@
         <button type="button" data-view="campaign" id="tab-campaign" hidden>挑战</button>
         <button type="button" data-view="cards" id="tab-cards" hidden>卡片</button>
         <button type="button" data-view="rebirth" id="tab-rebirth" hidden>转生</button>
+        <button type="button" data-view="transcend" id="tab-transcend" hidden>超越</button>
       </nav>
     </header>
     <main class="expedition-main">
@@ -45,7 +46,7 @@
         <div id="expedition-route" class="expedition-route" aria-label="本卷题目"></div>
         <aside id="expedition-milestone" class="expedition-milestone" aria-live="polite" hidden>
           <strong id="expedition-milestone-title"></strong>
-          <p>后续试卷仍可挑战，难度会明显上升。敬请期待更新。</p>
+          <p>后续试卷仍可挑战，难度会明显上升。</p>
         </aside>
         <dialog class="expedition-recon" id="expedition-recon-dialog" aria-labelledby="expedition-recon-title">
           <header><h2 id="expedition-recon-title">敌情</h2><form method="dialog"><button type="submit" aria-label="关闭敌情">×</button></form></header>
@@ -75,10 +76,15 @@
         <header class="frontline-header"><h1>科技树</h1></header>
         <div id="expedition-tree" class="expedition-tree"></div>
         <div id="expedition-talent-detail" class="expedition-talent-detail"></div>
+        <section id="expedition-transcend-tree" class="transcend-tree" aria-label="超越科技" hidden></section>
       </section>
       <section id="panel-rebirth" class="hidden" aria-label="转生">
         <header class="frontline-header"><h1>转生</h1></header>
         <div id="expedition-rebirth"></div>
+      </section>
+      <section id="panel-transcend" class="hidden" aria-label="超越">
+        <header class="frontline-header"><h1>超越</h1></header>
+        <div id="expedition-transcend"></div>
       </section>
       <section id="panel-campaign" class="hidden" aria-label="挑战">
         <div class="campaign-display" id="campaign-display">
@@ -118,6 +124,30 @@
               <output id="challenge-recent" class="region-recent" aria-live="polite"></output>
             </section>
             </article>
+            <button class="campaign-locked-subject-card language-lock" id="language-lock" type="button" aria-label="语文未开放" data-tooltip="通关第 20 卷开放">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </button>
+            <article class="math-region-card language-region-card" id="language-region-card" hidden>
+              <div class="campaign-subject-detail">
+                <div class="campaign-subject-main"><strong>语文</strong><span id="language-current-rank">F</span></div>
+                <div class="campaign-mode-grid">
+                  <button type="button" class="campaign-mode-card" id="btn-start-language-practice">练习</button>
+                  <button type="button" class="campaign-mode-card" id="btn-start-language-exam">考试</button>
+                </div>
+              </div>
+            </article>
+            <button class="campaign-locked-subject-card language-lock" id="programming-lock" type="button" aria-label="编程未开放" data-tooltip="通关第 30 卷开放" hidden>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </button>
+            <article class="math-region-card language-region-card programming-region-card" id="programming-region-card" hidden>
+              <div class="campaign-subject-detail">
+                <div class="campaign-subject-main"><strong>编程</strong><span id="programming-current-rank">F</span></div>
+                <div class="campaign-mode-grid">
+                  <button type="button" class="campaign-mode-card" id="btn-start-programming-practice">练习</button>
+                  <button type="button" class="campaign-mode-card" id="btn-start-programming-exam">考试</button>
+                </div>
+              </div>
+            </article>
             <div class="campaign-result hidden" id="campaign-result"></div>
 
             <div class="math-session-panel hidden" id="math-session-panel">
@@ -138,9 +168,13 @@
                   <input id="math-answer-input" type="number" inputmode="numeric" autocomplete="off" placeholder="输入答案">
                   <button class="modal-btn" type="submit">提交</button>
                 </form>
+                <div id="challenge-answer-choices" class="language-choices" aria-label="选择答案" hidden></div>
                 <p class="math-session-feedback" id="math-session-feedback"></p>
               </div>
-              <button class="modal-btn modal-btn-close" id="btn-end-math-session" type="button">结束</button>
+              <div class="challenge-session-actions">
+                <button class="modal-btn modal-btn-close" id="btn-end-math-session" type="button">结束</button>
+                <button class="modal-btn modal-btn-close" id="btn-retry-puzzle" type="button" title="重置本题" aria-label="重置本题" hidden>↶</button>
+              </div>
             </div>
           </div>
         </div>
@@ -197,6 +231,7 @@
         <div id="expedition-sand-row" hidden><dt>时间之砂</dt><dd><span id="campaign-time-sand">0</span><button id="btn-open-time-sand" type="button" title="兑换快进或答题券" aria-label="兑换时间之砂">＋</button></dd></div>
         <div id="expedition-ticket-row" hidden><dt>答题券</dt><dd id="campaign-ticket-count">0</dd></div>
         <div id="expedition-dust-row" hidden><dt>转生点</dt><dd id="rebirth-dust-owned">0</dd></div>
+        <div id="expedition-transcend-row" hidden><dt>超越点</dt><dd id="transcend-points-owned">0</dd></div>
         <div id="expedition-inspiration-row" hidden><dt>灵感</dt><dd id="inspiration-power">0</dd></div>
         <div id="expedition-core-row" hidden><dt>演算晶核</dt><dd id="expedition-cores">0</dd></div>
       </dl>
@@ -252,6 +287,13 @@
     <div class="modal-content">
       <h3>更新日志</h3>
       <div class="changelog-content">
+        <div class="changelog-version">
+          <strong>v1.2.0</strong>
+          <ul>
+            <li>首期十位角色开放专属技能与不同成长。</li>
+            <li>第 20 卷开放超越科技、语文挑战，第 30 卷开放编程挑战。</li>
+          </ul>
+        </div>
         <div class="changelog-version">
           <strong>v1.1.0</strong>
           <ul>
@@ -391,6 +433,9 @@
   <script src="js/resources.js"></script>
   <script src="js/buildings.js"></script>
   <script src="js/math_campaign.js"></script>
+  <script src="js/ranked_challenge.js"></script>
+  <script src="js/language_campaign.js"></script>
+  <script src="js/programming_campaign.js"></script>
   <script src="js/skilltree.js"></script>
   <script src="js/achievements.js"></script>
   <script src="js/attributes.js"></script>
@@ -400,7 +445,9 @@
   <script src="js/cards.js"></script>
   <script src="js/challenge.js"></script>
   <script src="js/rebirth.js"></script>
+  <script src="js/expedition/role_kits.js"></script>
   <script src="js/expedition/data.js"></script>
+  <script src="js/expedition/tactics.js"></script>
   <script src="js/expedition/combat.js"></script>
   <script src="js/expedition/equipment.js"></script>
   <script src="js/expedition/progression.js"></script>
