@@ -552,4 +552,56 @@ run('const runningIdle = JSON.parse(JSON.stringify(Save.getSaveData())); E.reset
 assert.equal(run('Challenge.active'), 2);
 assert.equal(run('Challenge.selected'), 2);
 assert.equal(run('Challenge.cycles[2].elapsed'), 12);
+
+run(`
+  const leechBattle = C.create(
+    [{ ...unit(0, 40), attack: 100, perks: { lifeSteal: 10 } }],
+    [{ ...unit(0, 20), defense: 100, hp: 1000 }], () => 0);
+  const [leechActor, leechTarget] = leechBattle.units;
+  leechActor.hp = 40;
+  leechTarget.shieldHp = 80;
+  const shieldHit = C.strike(leechBattle, leechActor, leechTarget, { id: 'normal', power: 1 });
+  const halfShieldHit = C.strike(leechBattle, leechActor, leechTarget, { id: 'normal', power: 1 });
+  leechTarget.hp = 5;
+  const overkillHit = C.strike(leechBattle, leechActor, leechTarget, { id: 'normal', power: 1 });
+`);
+assert.equal(run('shieldHit.healed'), 0);
+assert.equal(run('halfShieldHit.healed'), 2);
+assert.equal(run('overkillHit.healed'), 0.5);
+assert.equal(run('leechActor.hp'), 42.5);
+run(`
+  leechTarget.hp = 100;
+  leechActor.hp = 99;
+  const cappedHit = C.strike(leechBattle, leechActor, leechTarget, { id: 'normal', power: 1 });
+  const groupCaster = [{ ...unit(0, 40), attack: 100, maxMp: 20,
+    perks: { lifeSteal: 5, groupDamage: 9, openingAct: 12, openingMp: 100 },
+    skills: [{ id: 'row', name: 'row', power: 1, pattern: 'row' }] }];
+  const groupFight = C.create(groupCaster, targets.slice(0, 3), () => 0);
+  groupFight.units[0].hp = 80;
+  C.act(groupFight, groupFight.units[0]);
+  const singleFight = C.create(groupCaster, [targets[0], targets[2]], () => 0);
+  C.act(singleFight, singleFight.units[0]);
+`);
+assert.equal(run('cappedHit.healed'), 1);
+assert.equal(run('leechActor.hp'), 100);
+assert.equal(run('groupFight.units[0].mp'), 20);
+assert.equal(run('groupFight.events[0].strikes.map(x => x.damage).join()'), '109,109');
+close(run('groupFight.units[0].hp'), 90.9);
+assert.equal(run('singleFight.events[0].strikes[0].damage'), 100);
+run(`
+  const initiative = C.create([groupCaster[0], { ...groupCaster[0], slot: 1, maxMp: 0 }], [targets[0]], () => 0);
+  const multiLeech = C.create([{ ...teamOf([kit('timeout_combo')])[0], perks: { groupDamage: 99, lifeSteal: 5 } }], [targets[0]], () => 0);
+  multiLeech.units[0].hp = 80;
+  multiLeech.units[0].mp = 20;
+  C.act(multiLeech, multiLeech.units[0]);
+`);
+assert.equal(run('initiative.units[0].gauge'), 12);
+assert.equal(run('initiative.units[1].mp'), 0);
+assert.equal(run('multiLeech.events[0].strikes.length'), 10);
+assert.equal(run('multiLeech.events[0].strikes[0].damage'), 10);
+assert.equal(run('multiLeech.units[0].hp'), 85);
+run('Cards.reset(); Cards.addCard("circuit", 3); Cards.mergeAll("circuit");');
+close(run('Cards.getBonuses().lifeSteal'), 0.8);
+run('Cards.equip("circuit");');
+close(run('Cards.getBonuses().lifeSteal'), 8);
 console.log('Expedition action timing, character skills, loot, equipment, shop, progression, formation and saves passed.');

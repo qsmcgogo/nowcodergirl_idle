@@ -26,12 +26,11 @@ const Battle = {
     const absorbed = Math.min(this.shieldHp, damage);
     this.shieldHp -= absorbed;
     this.currentHp -= damage - absorbed;
+    const hpLost = Math.min(Math.max(0, this.battleEnemyHp), atk);
     this.battleEnemyHp -= atk;
-  },
-
-  healOnVictory() {
-    this.currentHp = Math.min(Attributes.getHp(), this.currentHp + Attributes.getHp() * (Cards.getBonuses().killHeal || 0) / 100);
-    this.shieldHp = 0;
+    if (this.currentHp > 0) {
+      this.currentHp = Math.min(Attributes.getHp(), this.currentHp + hpLost * (bonuses.lifeSteal || 0) / 100);
+    }
   },
 
   /** 是否处于恢复状态（战败后） */
@@ -202,7 +201,7 @@ const Battle = {
     const label = Exam.getQuestionLabel(this.battleQuestionIndex);
 
     if (victory) {
-      this.healOnVictory();
+      this.shieldHp = 0;
       const e = this.battleExamIndex;
       const q = this.battleQuestionIndex;
       if (this.battleMode === 'grind') {

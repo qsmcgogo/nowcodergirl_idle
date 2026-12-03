@@ -148,8 +148,9 @@ progress::-moz-progress-bar { background: currentColor; border-radius: 2px; }
 .enemy .arena-hp { color: var(--exp-coral); }
 .arena-action { color: #e5bd80; }
 .arena-mp { color: #8bbad7; }
-.arena-hit { position: absolute; top: 9%; z-index: 3; color: #fff1ca; font-size: 18px; font-weight: 800; text-shadow: 0 1px 5px #141111; pointer-events: none; opacity: 0; }
+.arena-hit, .arena-heal { position: absolute; top: 9%; z-index: 3; color: #fff1ca; font-size: 18px; font-weight: 800; text-shadow: 0 1px 5px #141111; pointer-events: none; opacity: 0; }
 .arena-hit.gauge-break { color: #fcac80; }
+.arena-heal { top: 26%; color: #a9edc4; font-size: 14px; }
 .frontline-status { display: flex; justify-content: space-between; min-height: 38px; align-items: center; color: var(--text-muted); font-size: 13px; }
 .expedition-route { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
 .expedition-milestone { display: grid; gap: 4px; border-left: 2px solid var(--accent); padding: 7px 9px; margin-top: 12px; color: var(--text-muted); font-size: 12px; }

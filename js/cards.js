@@ -42,8 +42,8 @@ const CARD_BONUS_FIELDS = {
   focusRateFlat: { label: '专注力挂机速度', suffix: '/s', precision: 2 },
   hpRegenPercent: { label: '回血速度', suffix: '%', precision: 1 },
   hpRegenFlat: { label: '回血速度', suffix: '/s', precision: 2 },
-  timeSandPracticePercent: { label: '练习时间之砂', suffix: '%', precision: 1 },
-  timeSandPracticeFlat: { label: '练习时间之砂', suffix: '', precision: 1 }
+  timeSandPracticePercent: { label: '答题时间之砂', suffix: '%', precision: 1 },
+  timeSandPracticeFlat: { label: '答题时间之砂', suffix: '', precision: 1 }
 };
 
 const Cards = {

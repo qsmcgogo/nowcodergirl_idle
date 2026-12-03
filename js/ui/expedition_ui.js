@@ -120,6 +120,7 @@ const ExpeditionUi = {
       <progress class="arena-action" max="100" value="0" aria-label="${unit.name}行动条"></progress>
       ${unit.maxMp ? `<progress class="arena-mp" max="${unit.maxMp}" value="0" aria-label="${unit.name} MP"></progress>` : ''}
       <output class="arena-hit" aria-hidden="true"></output>
+      <output class="arena-heal" aria-hidden="true"></output>
     </article>`;
   },
 
@@ -183,15 +184,20 @@ const ExpeditionUi = {
       { transform: 'translate(0,0)' }
     ], { duration: 330, easing: 'ease-out' });
     const battle = this.arenaBattle;
+    const float = (element, label) => {
+      element.textContent = label;
+      element.getAnimations?.().forEach(animation => animation.cancel());
+      element.animate?.([{ opacity: 1, transform: 'translateY(0)' },
+        { opacity: 0, transform: motion ? 'translateY(-20px)' : 'none' }], { duration: 720 });
+    };
+    const healed = event.strikes.reduce((total, strike) => total + (strike.healed || 0), 0);
+    if (healed >= 0.05) float(actor.querySelector('.arena-heal'), `+${this.fmt(Math.round(healed * 10) / 10)}`);
     const show = strike => {
       if (this.arenaBattle !== battle) return;
       const hit = unit(strike.id)?.querySelector('.arena-hit');
       if (!hit) return;
-      hit.textContent = strike.damage ? `−${strike.damage}` : event.label;
       hit.classList.toggle('gauge-break', strike.gaugeBreak);
-      hit.getAnimations?.().forEach(animation => animation.cancel());
-      hit.animate?.([{ opacity: 1, transform: 'translateY(0)' },
-        { opacity: 0, transform: motion ? 'translateY(-20px)' : 'none' }], { duration: 720 });
+      float(hit, strike.damage ? `−${strike.damage}` : event.label);
     };
     event.strikes.forEach((strike, index) => {
       if (event.sequential && index > 0) setTimeout(() => show(strike), index * ExpeditionCombat.STRIKE_SECONDS * 1000);

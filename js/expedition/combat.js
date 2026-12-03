@@ -20,8 +20,9 @@ const ExpeditionCombat = {
 
   create(allies, enemies, rng = Math.random) {
     const make = (unit, side) => ({
-      ...unit, id: side + unit.slot, side, maxHp: unit.hp, gauge: 0, turn: 0,
-      mp: 0, maxMp: unit.maxMp || 0, mpGain: unit.mpGain || 0,
+      ...unit, id: side + unit.slot, side, maxHp: unit.hp, turn: 0,
+      gauge: Math.min(this.GAUGE, unit.perks?.openingAct || 0),
+      mp: Math.min(unit.maxMp || 0, unit.perks?.openingMp || 0), maxMp: unit.maxMp || 0, mpGain: unit.mpGain || 0,
       shieldHp: unit.hp * (unit.perks?.shield || 0) / 100, effects: [], cooldowns: {}
     });
     return { units: [...allies.map(unit => make(unit, 'ally')), ...enemies.map(unit => make(unit, 'enemy'))],
@@ -70,17 +71,19 @@ const ExpeditionCombat = {
     target.effects.push({ key, stat: effect.stat, amount, until: effect.duration == null ? Infinity : battle.clock + effect.duration });
   },
 
-  strike(battle, actor, target, skill) {
+  strike(battle, actor, target, skill, groupHit = false) {
     const effects = skill.effects || (skill.effect ? [skill.effect] : []);
     const gaugeBreak = skill.doubleOnGaugeBreak && effects.some(effect => effect.gauge < 0 &&
       this.applyEffect(battle, actor, target, effect, skill.id));
     let damage = 0;
+    let healed = 0;
     if (!skill.friendly && (skill.power ?? 1) > 0) {
       const perks = actor.perks || {};
       const targetPerks = target.perks || {};
       const attack = actor.attack * this.scale(actor, 'attack');
       const defense = target.defense * this.scale(target, 'defense');
-      const bonus = (target.boss ? perks.bossDamage : perks.normalDamage) || 0;
+      const bonus = ((target.boss ? perks.bossDamage : perks.normalDamage) || 0) +
+        (groupHit ? (perks.groupDamage || 0) : 0);
       const lowHp = actor.hp <= actor.maxHp * 0.35 ? (perks.lowHpDamage || 0) : 0;
       const reduction = (targetPerks.damageReduction || 0) + (actor.boss ? (targetPerks.bossReduction || 0) : 0);
       const power = (skill.power ?? 1) * (gaugeBreak ? 2 : 1);
@@ -88,15 +91,17 @@ const ExpeditionCombat = {
         this.defenseFactor(defense) * Math.exp(-reduction)));
       const absorbed = Math.min(damage, target.shieldHp);
       target.shieldHp -= absorbed;
-      target.hp = Math.max(0, target.hp - damage + absorbed);
-      if (!target.hp) actor.hp = Math.min(actor.maxHp, actor.hp + actor.maxHp * (perks.killHeal || 0) / 100);
+      const hpLost = Math.min(target.hp, damage - absorbed);
+      target.hp -= hpLost;
+      healed = Math.min(actor.maxHp - actor.hp, hpLost * (perks.lifeSteal || 0) / 100);
+      actor.hp += healed;
     }
     if (target.hp > 0) {
       effects.forEach(effect => {
         if (!skill.doubleOnGaugeBreak || !(effect.gauge < 0)) this.applyEffect(battle, actor, target, effect, skill.id);
       });
     }
-    return { id: target.id, damage, gaugeBreak: !!gaugeBreak };
+    return { id: target.id, damage, healed, gaugeBreak: !!gaugeBreak };
   },
 
   act(battle, actor) {
@@ -133,7 +138,7 @@ const ExpeditionCombat = {
         targets = skill.pattern === 'self' ? [actor] :
           this.targets(skill.friendly ? friends : opponents, skill.pattern, battle.rng);
       }
-      targets.forEach(target => strikes.push(this.strike(battle, actor, target, skill)));
+      targets.forEach(target => strikes.push(this.strike(battle, actor, target, skill, targets.length > 1)));
     }
     if (!instant) actor.mp = Math.min(actor.maxMp, actor.mp + actor.mpGain);
     const sequential = skill.pattern === 'repeat';

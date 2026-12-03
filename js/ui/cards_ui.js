@@ -138,7 +138,7 @@ const CardsUi = {
           const suffix = meta?.suffix || CardEffects.defs[key]?.[1] || '';
           const formula = reduction ? `(1 − ${+(1 - base / 100).toFixed(4)}^lv) × 100` : CardEffects.defs[key] ? `${base} × lv` : `${base} × 1.5^(lv − 1)`;
           const value = reduction ? -Math.expm1(-bonus[key]) * 100 : bonus[key];
-          const kind = reduction ? 'guard' : /atk|Damage|battleSpeed/.test(key) ? 'attack' : /hp|Heal|shield/.test(key) ? 'vital' : 'resource';
+          const kind = reduction ? 'guard' : /atk|Damage|battleSpeed/.test(key) ? 'attack' : /hp|Heal|shield|lifeSteal/.test(key) ? 'vital' : 'resource';
           return `<span class="trait ${kind}"><span>${label}</span><strong>${reduction ? '−' : '+'}${Utils.formatNumber(value)}${suffix}</strong><code>${formula}${suffix}</code></span>`;
         });
         row.innerHTML = `
