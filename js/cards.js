@@ -5,6 +5,7 @@
 const CardDefs = {
   equals_init: {
     id: 'equals_init',
+    art: 'pics/cards/first_light.png',
     name: '等号·初悟',
     type: '运算符',
     rarity: 'common',
@@ -17,17 +18,22 @@ const CardDefs = {
 };
 
 const RARITY_LABELS = {
-  common: '普通',
-  rare: '稀有',
-  epic: '史诗',
-  legendary: '传说'
+  common: 'N',
+  rare: 'R',
+  epic: 'SR',
+  legendary: 'SSR'
 };
+
+MathCardData.forEach(([id, name, rarity, icon, baseBonus]) => {
+  CardDefs[id] = { id, name, rarity, icon, art: `pics/cards/${id}.png`, baseBonus, type: '数学', growthRate: 1.5 };
+});
 
 const CARD_BONUS_FIELDS = {
   atkPercent: { label: '攻击', suffix: '%', precision: 1 },
   hpPercent: { label: '血量', suffix: '%', precision: 1 },
   atkFlat: { label: '攻击', suffix: '', precision: 1 },
   hpFlat: { label: '血量', suffix: '', precision: 1 },
+  defenseFlat: { label: '防御', suffix: '', precision: 1 },
   baseAtkFlat: { label: '基础攻击', suffix: '', precision: 1 },
   baseHpFlat: { label: '基础血量', suffix: '', precision: 1 },
   thinkingRatePercent: { label: '思维力挂机速度', suffix: '%', precision: 1 },
@@ -70,14 +76,16 @@ const Cards = {
   },
 
   /** 获取一张卡片（首张触发解锁） */
-  addCard(defId) {
+  addCard(defId, count = 1) {
     const def = CardDefs[defId];
     if (!def) return false;
+    count = Math.max(0, Math.floor(Number(count) || 0));
+    if (!count) return false;
     const entry = this.owned.find(c => c.defId === defId);
     if (entry) {
-      entry.stacks[0] = (entry.stacks[0] || 0) + 1;
+      entry.stacks[0] = (entry.stacks[0] || 0) + count;
     } else {
-      this.owned.push({ defId, stacks: [1] });
+      this.owned.push({ defId, stacks: [count] });
     }
     return true;
   },
@@ -149,6 +157,20 @@ const Cards = {
     return false;
   },
 
+  mergeAll(defId) {
+    const entry = this.getEntry(defId);
+    if (!entry) return false;
+    let changed = false;
+    for (let i = 0; i < entry.stacks.length; i++) {
+      const groups = Math.floor(entry.stacks[i] / 3);
+      if (!groups) continue;
+      entry.stacks[i] %= 3;
+      entry.stacks[i + 1] = (entry.stacks[i + 1] || 0) + groups;
+      changed = true;
+    }
+    return changed;
+  },
+
   /** 根据 baseBonus 和 growthRate 计算指定等级的效果 */
   getLevelBonus(defId, level) {
     const def = CardDefs[defId];
@@ -158,7 +180,9 @@ const Cards = {
     const multiplier = Math.pow(rate, level - 1);
     const result = {};
     for (const key in base) {
-      result[key] = base[key] * multiplier;
+      result[key] = CardEffects.isReduction(key)
+        ? -Math.log1p(-base[key] / 100) * level
+        : base[key] * (CardEffects.defs[key] ? level : multiplier);
     }
     return result;
   },
@@ -181,7 +205,10 @@ const Cards = {
       if (CARD_BONUS_FIELDS[key]) return;
       const value = Number(bonus[key] || 0);
       if (!value) return;
-      lines.push(`${key} +${+value.toFixed(2)}`);
+      const meta = CardEffects.defs[key];
+      if (!meta) return;
+      const displayed = meta[2] ? -Math.expm1(-value) * 100 : value;
+      lines.push(`${meta[0]} ${meta[2] ? '-' : '+'}${+displayed.toFixed(2)}${meta[1]}`);
     });
     return lines;
   },

@@ -13,16 +13,18 @@ const Save = {
   getSaveData() {
     return {
       resources: Resources.getSnapshot(),
+      challenge: Challenge.getSnapshot(),
+      expedition: typeof Expedition !== 'undefined' ? Expedition.getSnapshot() : null,
       attributes: Attributes.getSnapshot(),
-      campaign: Campaign.getSnapshot(),
       skilltree: SkillTree.getSnapshot(),
       exam: Exam.getSnapshot(),
       battle: Battle.getSnapshot(),
       buildings: Buildings.getSnapshot(),
+      rebirth: typeof Rebirth !== 'undefined' ? Rebirth.getSnapshot() : null,
       cards: Cards.getSnapshot(),
       achievements: Achievements.getSnapshot(),
       lastUpdateTime: Game.lastUpdateTime,
-      version: 10
+      version: 18
     };
   },
 
@@ -33,8 +35,6 @@ const Save = {
     if (!data || !data.resources) return false;
     Resources.loadSnapshot(data.resources);
     if (data.attributes) Attributes.loadSnapshot(data.attributes);
-    if (data.campaign) Campaign.loadSnapshot(data.campaign);
-    else if (data.version < 6) Campaign.loadSnapshot(null);
     if (data.skilltree) SkillTree.loadSnapshot(data.skilltree);
     else if (data.version < 5) SkillTree.loadSnapshot(null);
     if (!Resources.skilltreeEverUnlocked && data.skilltree &&
@@ -46,11 +46,17 @@ const Save = {
     else if (data.version < 4) Battle.loadSnapshot(null);
     if (data.buildings) Buildings.loadSnapshot(data.buildings);
     else Buildings.loadSnapshot(null);
+    if (typeof Rebirth !== 'undefined') Rebirth.loadSnapshot(data.rebirth);
     if (data.cards) Cards.loadSnapshot(data.cards);
     else Cards.loadSnapshot(null);
     if (data.achievements) Achievements.loadSnapshot(data.achievements);
     else Achievements.loadSnapshot(null);
-    if (data.lastUpdateTime) Game.lastUpdateTime = data.lastUpdateTime;
+    if (typeof Expedition !== 'undefined') {
+      Expedition.loadSnapshot(data.expedition, data);
+      Resources.currentActivity = null;
+    }
+    Challenge.loadSnapshot(data.challenge);
+    Game.lastUpdateTime = Math.min(Date.now(), Number(data.lastUpdateTime) || Date.now());
     return true;
   },
 

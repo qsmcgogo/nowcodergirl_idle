@@ -1,0 +1,82 @@
+{
+  "generator": "Built-in image_gen",
+  "style": {
+    "SR": "Polished Japanese anime portrait: nuanced expression, fine eyes and costume details; simple background.",
+    "R": "Clear silhouette and one signature motif, restrained cel shading.",
+    "N": "Ordinary everyday supporting characters: natural poses, muted clothes, one understated prop at most, plain backgrounds. No magic or spectacle."
+  },
+  "portraits": [
+    {
+      "id": "n01",
+      "name": "折尺",
+      "rarity": "N",
+      "file": "n01.png",
+      "prompt": "Square everyday side-character portrait from a Japanese 2D anime life-sim. This is an ordinary common N-rarity supporting character, not a protagonist, not a fancy collectible chase. Clear recognizable face and humane subtle expression, natural pose, simple clean thin outlines, broad flat cel shades and low-saturation warm neutral colors, clean graphic design. Simple half-body mid-waist crop with breathing room and an unobstructed face. One character only, ordinary modest clothes, at most one understated everyday accessory or prop. Plain single-color background with no decoration or motifs, no text or symbols. No fantasy costume, armor, ornate seams, jewelry, decorative bows, sparkles, magic FX, weapons, cinematic lighting, border, bokeh, scenery, or visual clutter. Keep drawing tidy instead of making the person unattractive. Ordinary bookish young adult woman with simple short indigo hair, thin rectangular glasses, everyday ivory cotton shirt and muted mustard cardigan. Relaxed standing 3/4 portrait carrying a folded plain measuring ruler tucked into a notebook. Mild polite smile. Plain warm off-white background."
+    },
+    {
+      "id": "n02",
+      "name": "棉针",
+      "rarity": "N",
+      "file": "n02.png",
+      "prompt": "Square everyday side-character portrait from a Japanese 2D anime life-sim. This is an ordinary common N-rarity supporting character, not a protagonist, not a fancy collectible chase. Clear recognizable face and humane subtle expression, natural pose, simple clean thin outlines, broad flat cel shades and low-saturation warm neutral colors, clean graphic design. Simple half-body mid-waist crop with breathing room and an unobstructed face. One character only, ordinary modest clothes, at most one understated everyday accessory or prop. Plain single-color background with no decoration or motifs, no text or symbols. No fantasy costume, armor, ornate seams, jewelry, decorative bows, sparkles, magic FX, weapons, cinematic lighting, border, bokeh, scenery, or visual clutter. Keep drawing tidy instead of making the person unattractive. Ordinary young adult woman with a muted mint side braid, round thin spectacles, basic sage cotton blouse and light kitchen-style apron. Relaxed sitting portrait calmly mending a plain handkerchief with a red thread. Just a modest smile and an eggshell sage background."
+    },
+    {
+      "id": "n03",
+      "name": "铆钉",
+      "rarity": "N",
+      "file": "n03.png",
+      "prompt": "Square everyday side-character portrait from a Japanese 2D anime life-sim. This is an ordinary common N-rarity supporting character, not a protagonist, not a fancy collectible chase. Clear recognizable face and humane subtle expression, natural pose, simple clean thin outlines, broad flat cel shades and low-saturation warm neutral colors, clean graphic design. Simple half-body mid-waist crop with breathing room and an unobstructed face. One character only, ordinary modest clothes, at most one understated everyday accessory or prop. Plain single-color background with no decoration or motifs, no text or symbols. No fantasy costume, armor, ornate seams, jewelry, decorative bows, sparkles, magic FX, weapons, cinematic lighting, border, bokeh, scenery, or visual clutter. Keep drawing tidy instead of making the person unattractive. Ordinary dark-skinned young adult workshop assistant with short softly curled muted auburn hair, simple denim blue work shirt and plain overalls. Her protective goggles are casually hanging around her neck, sleeves rolled, arms comfortably folded, no weapons, no armor, no shield. Friendly neutral face and plain dusty blue-gray background."
+    },
+    {
+      "id": "n04",
+      "name": "火绳",
+      "rarity": "N",
+      "file": "n04.png",
+      "prompt": "Square everyday side-character portrait from a Japanese 2D anime life-sim. This is an ordinary common N-rarity supporting character, not a protagonist, not a fancy collectible chase. Clear recognizable face and humane subtle expression, natural pose, simple clean thin outlines, broad flat cel shades and low-saturation warm neutral colors, clean graphic design. Simple half-body mid-waist crop with breathing room and an unobstructed face. One character only, ordinary modest clothes, at most one understated everyday accessory or prop. Plain single-color background with no decoration or motifs, no text or symbols. No fantasy costume, armor, ornate seams, jewelry, decorative bows, sparkles, magic FX, weapons, cinematic lighting, border, bokeh, scenery, or visual clutter. Keep drawing tidy instead of making the person unattractive. Ordinary young adult woman with lightly freckled cheeks, short sandy hair, simple muted rust pullover and a flat red scarf loosely wrapped once. She stands casually with one hand in a trouser pocket, small cheerful grin, no sparks, no magic, no gloves or armor. Solid warm ivory background."
+    },
+    {
+      "id": "n05",
+      "name": "纸鸢",
+      "rarity": "N",
+      "file": "n05.png",
+      "prompt": "Square everyday side-character portrait from a Japanese 2D anime life-sim. This is an ordinary common N-rarity supporting character, not a protagonist, not a fancy collectible chase. Clear recognizable face and humane subtle expression, natural pose, simple clean thin outlines, broad flat cel shades and low-saturation warm neutral colors, clean graphic design. Simple half-body mid-waist crop with breathing room and an unobstructed face. One character only, ordinary modest clothes, at most one understated everyday accessory or prop. Plain single-color background with no decoration or motifs, no text or symbols. No fantasy costume, armor, ornate seams, jewelry, decorative bows, sparkles, magic FX, weapons, cinematic lighting, border, bokeh, scenery, or visual clutter. Keep drawing tidy instead of making the person unattractive. Ordinary young adult woman, unremarkable black chin-length bob with one tiny white diamond hairclip, plain pale slate-blue jacket over a cream shirt and everyday trousers. Relaxed side-on standing pose, holding a folded small white paper kite close against her side, not flying it. Muted cool gray-blue plain background."
+    },
+    {
+      "id": "r01",
+      "name": "血鸦",
+      "rarity": "R",
+      "file": "r01.png",
+      "prompt": "A modern Japanese anime game character key visual, square 1:1 portrait for a mobile game's roster, single character dominant and enlarged, face immediately readable at icon size. Use simplified expressive anime eyes, clear confident dark outlines, bold flat cel shading in broad graphic shapes, only 1-2 shadow tones, flat graphic color, deliberately non-photorealistic, no painterly textures or realistic skin rendering. Frame upper thighs or knees to head as pose allows, fill most of the frame while retaining all of hair and face. Background must be a plain light single-color field with at most two tiny low-contrast abstract motifs, no scenery, architecture, interiors, background props, realistic lighting, complex gradients, text, card borders, logos or watermark. The figure and costume must have much higher visual contrast than background. One person only, normal modest costume and nonsexual pose. Quiet dark-haired young woman speed courier, sleek raven-black high ponytail with a broad striking silhouette, fitted high-neck charcoal jacket and trousers with oxblood lining, one clear crimson-feather brooch. Dynamic low sprint pose in three-quarter view, head turned toward viewer. Flat cool lilac background, one red accent slash and a tiny feather, no blood."
+    },
+    {
+      "id": "r02",
+      "name": "凌谱",
+      "rarity": "R",
+      "file": "r02.png",
+      "prompt": "A modern Japanese anime game character key visual, square 1:1 portrait for a mobile game's roster, single character dominant and enlarged, face immediately readable at icon size. Use simplified expressive anime eyes, clear confident dark outlines, bold flat cel shading in broad graphic shapes, only 1-2 shadow tones, flat graphic color, deliberately non-photorealistic, no painterly textures or realistic skin rendering. Frame upper thighs or knees to head as pose allows, fill most of the frame while retaining all of hair and face. Background must be a plain light single-color field with at most two tiny low-contrast abstract motifs, no scenery, architecture, interiors, background props, realistic lighting, complex gradients, text, card borders, logos or watermark. The figure and costume must have much higher visual contrast than background. One person only, normal modest costume and nonsexual pose. Self-possessed young woman conductor with warm lilac rounded bob and one gold tuning-fork hairclip, dark-indigo tailcoat, crisp ivory collar and high-waisted trousers. Frontal imposing composition, baton lifted, other hand open as if checking an entrance. Flat light warm lavender background, one fine golden staff curve, no sheet music or text."
+    },
+    {
+      "id": "r03",
+      "name": "镜弦",
+      "rarity": "R",
+      "file": "r03.png",
+      "prompt": "A modern Japanese anime game character key visual, square 1:1 portrait for a mobile game's roster, single character dominant and enlarged, face immediately readable at icon size. Use simplified expressive anime eyes, clear confident dark outlines, bold flat cel shading in broad graphic shapes, only 1-2 shadow tones, flat graphic color, deliberately non-photorealistic, no painterly textures or realistic skin rendering. Frame upper thighs or knees to head as pose allows, fill most of the frame while retaining all of hair and face. Background must be a plain light single-color field with at most two tiny low-contrast abstract motifs, no scenery, architecture, interiors, background props, realistic lighting, complex gradients, text, card borders, logos or watermark. The figure and costume must have much higher visual contrast than background. One person only, normal modest costume and nonsexual pose. Sly young woman with rose-copper hair in a low side tie, single silver crescent ear cuff, layered charcoal-blue ferry coat and mauve scarf. Seated backwards over an implied shape, one knee raised, tilting one small silver-framed curved mirror to the side of her face. Flat dusty rose background with one subdued silver arc, no reflection of a second person."
+    },
+    {
+      "id": "sr01",
+      "name": "二小姐",
+      "rarity": "SR",
+      "file": "sr01.png",
+      "prompt": "Create a brand-new beautiful, hand-drawn Japanese anime mobile RPG character portrait, 1:1, one fictional childlike red-haired gothic heiress depicted in an age-appropriate, completely nonsexual way. Absolute priority is a beautiful adorable face and a nuanced contradiction in the EXPRESSION, not props: soft round youthful face, slightly flushed soft cheeks, very large wonderfully drawn luminous ruby anime eyes with carefully designed white glints, a small sweet delighted smile with one slightly higher corner, one eyebrow faintly raised, chin lowered just a little as she makes sharply amused direct eye contact. Cute at first glance, a tiny bit ferocious and genuinely delighted by mischief at second glance. Do not make her ugly, demonic, feral, grotesque, smirking like an adult, heavy makeup, frightening mouth, exaggerated teeth or angry scowl. Vivid vermilion red hair with two braided ribbon loops and bouncy wisps, meticulously attractive bangs; one black bow and a small garnet rose clasp. Modest long-sleeved black and wine-red high-neck aristocratic dress, pretty white scalloped collar, delicate details only near collar. One hand gently cradles her own cheek, the other loosely holds a single cracked red rose charm near waist; no violent act and no blood. Close-up chest/waist-up composition, elegant slight head tilt, shoulders turned three quarters, face dominant and unobstructed, both eyes clear. Deliberately 2D with clean ink line art, consistent broad cel shadows and subtle crisp hair and eye highlights, polished expressive anime illustration, absolutely not realistic, not 3D, not generic flat corporate illustration, not superdeformed mascot. Single plain pale warm rose backdrop with at most two tiny graphic dark red petals far from her face; no architecture, borders, captions, or text.",
+      "approvedReference": true
+    },
+    {
+      "id": "sr02",
+      "name": "潮汐司书",
+      "rarity": "SR",
+      "file": "sr02.png",
+      "prompt": "Use the attached approved redheaded portrait only as a STYLE AND QUALITY reference: precise delicate Japanese anime linework, shaped expressive eyes with clean detailed highlights, carefully drawn individual hair ribbons, saturated but graphic cel shadows, exquisite small costume details near the face, 2D illustrated polish, a simple solid-color background. Create a DIFFERENT person and distinct pose from scratch: an adult woman in her early thirties, tall poised lighthouse archivist, wave-shaped shoulder-length dark teal hair with one silver streak at her left temple, warm golden amber eyes with a calm attentive half smile, fine adult angular facial structure, pearl page marker earring, dark navy immaculate high-collar maritime long coat with ivory collar and small gold buttons. Three-quarter standing mid-turn, head tilted upright as she looks over her shoulder, one gloved hand levels a small dark-blue ledger close to her chest; opposite hand opening beneath a thin graphic arc of transparent cold teal water. Square crop from mid-waist up, deep teal/navy and grey-green cel shadows, flat pale blue-green solid background with only a couple small graphic droplets, no setting, no environment, no typography. Face and story first. Keep the style as polished and pretty as the reference while changing face, hair, silhouette, feeling, colors, props and composition. Fully clothed, no pose implying sexuality, no 3D or realism, no background clutter, no border.",
+      "styleReference": "sr01.png"
+    }
+  ]
+}

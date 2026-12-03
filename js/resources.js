@@ -11,6 +11,7 @@ const Resources = {
   inspiration: 0,
   timeSand: 0,
   answerTickets: 0,
+  rebirthDust: 0,
   mathStage: 1,
 
   /** 灵感是否曾掉落过（首次掉落时显示灵感、关卡与技能树页签） */
@@ -42,6 +43,9 @@ const Resources = {
   /** 练习区域渲染条件：思维力和专注力都 ≥ 10（消耗仍为各 20） */
   PRACTICE_UNLOCK_THRESHOLD: 10,
 
+  /** 是否曾满足练习区域显示条件（达到后永久显示研究区） */
+  practiceEverUnlocked: false,
+
   /**
    * 技能树页签是否已解锁（首次获得灵感后即可进入）
    */
@@ -60,6 +64,7 @@ const Resources = {
    * 关卡页签是否已解锁（到达主线第 2 图后开放）
    */
   isCampaignUnlocked() {
+    if (typeof Expedition !== 'undefined') return Expedition.cleared >= 2;
     return typeof Exam !== 'undefined' && Exam.unlockedExamIndex >= 1;
   },
 
@@ -74,8 +79,11 @@ const Resources = {
    * 练习是否已解锁
    */
   isPracticeUnlocked() {
-    return this.thinkingPower >= this.PRACTICE_UNLOCK_THRESHOLD &&
-           this.focusPower >= this.PRACTICE_UNLOCK_THRESHOLD;
+    if (this.thinkingPower >= this.PRACTICE_UNLOCK_THRESHOLD &&
+        this.focusPower >= this.PRACTICE_UNLOCK_THRESHOLD) {
+      this.practiceEverUnlocked = true;
+    }
+    return this.practiceEverUnlocked;
   },
 
   /**
@@ -120,15 +128,19 @@ const Resources = {
     this.answerTickets += Math.max(0, Math.floor(Number(amount) || 0));
   },
 
+  addRebirthDust(amount) {
+    this.rebirthDust += Math.max(0, Number(amount) || 0);
+  },
+
   spendTimeSand(amount) {
-    const cost = Math.max(0, Math.floor(Number(amount) || 0));
+    const cost = Math.max(0, Number(amount) || 0);
     if (this.timeSand < cost) return false;
     this.timeSand -= cost;
     return true;
   },
 
   getFastForwardCost(minutes) {
-    return Math.max(0, Math.floor(Number(minutes) || 0)) * this.TIME_SAND_PER_FAST_FORWARD_MINUTE;
+    return Math.max(0, Math.floor(Number(minutes) || 0)) * this.TIME_SAND_PER_FAST_FORWARD_MINUTE * CardEffects.remaining('fastCost');
   },
 
   getTicketExchangeCost(count) {
@@ -147,22 +159,20 @@ const Resources = {
     const base = Number(this.rates[activity] || 0);
     const bonuses = typeof Cards !== 'undefined' ? Cards.getBonuses() : {};
     if (activity === 'thinking') {
-      return base * (1 + (bonuses.thinkingRatePercent || 0) / 100) + (bonuses.thinkingRateFlat || 0);
+      return (base * (1 + (bonuses.thinkingRatePercent || 0) / 100) + (bonuses.thinkingRateFlat || 0)) * CardEffects.multiplier('personalRate', bonuses);
     }
     if (activity === 'focus') {
-      return base * (1 + (bonuses.focusRatePercent || 0) / 100) + (bonuses.focusRateFlat || 0);
+      return (base * (1 + (bonuses.focusRatePercent || 0) / 100) + (bonuses.focusRateFlat || 0)) * CardEffects.multiplier('personalRate', bonuses);
     }
     return base;
   },
 
-  getMathPracticeTimeSand(rankValue, correctCount) {
+  getMathPracticeTimeSand(rankValue, correctCount, bonuses = Cards.getBonuses()) {
     const rank = Math.max(1, Math.floor(Number(rankValue) || 1));
     const solved = Math.max(0, Math.floor(Number(correctCount) || 0));
     const base = rank * rank * Math.pow(solved, 1.5);
-    const bonuses = typeof Cards !== 'undefined' ? Cards.getBonuses() : {};
-    const buildingBonuses = typeof Buildings !== 'undefined' ? Buildings.getBonuses() : {};
     return Math.floor(base * (1 + (bonuses.timeSandPracticePercent || 0) / 100) +
-      (bonuses.timeSandPracticeFlat || 0) + (buildingBonuses.timeSandPracticeFlat || 0));
+      (bonuses.timeSandPracticeFlat || 0));
   },
 
   getMathPracticeCardDropCount(correctCount) {
@@ -178,9 +188,11 @@ const Resources = {
    */
   tick(deltaSeconds) {
     const buildingBonuses = typeof Buildings !== 'undefined' ? Buildings.getBonuses() : {};
-    this.thinkingPower += (buildingBonuses.autoThinkingRate || 0) * deltaSeconds;
-    this.focusPower += (buildingBonuses.autoFocusRate || 0) * deltaSeconds;
+    const production = CardEffects.multiplier('buildingRate');
+    this.thinkingPower += (buildingBonuses.autoThinkingRate || 0) * deltaSeconds * production;
+    this.focusPower += (buildingBonuses.autoFocusRate || 0) * deltaSeconds * production;
     if (this.thinkingPower >= this.FOCUS_UNLOCK_THRESHOLD) this.focusEverUnlocked = true;
+    this.isPracticeUnlocked();
     if (!this.currentActivity) return;
 
     const rate = this.getActivityRate(this.currentActivity);
@@ -189,14 +201,12 @@ const Resources = {
     if (this.currentActivity === 'thinking') {
       this.thinkingPower += gained;
       if (this.thinkingPower >= this.FOCUS_UNLOCK_THRESHOLD) this.focusEverUnlocked = true;
+      this.isPracticeUnlocked();
     } else if (this.currentActivity === 'focus') {
       this.focusPower += gained;
-    } else if (this.currentActivity === 'running') {
-      const focusCost = 0.5 * deltaSeconds;
-      this.focusPower = Math.max(0, this.focusPower - focusCost);
-      if (this.focusPower <= 0) this.currentActivity = null;
+      this.isPracticeUnlocked();
     }
-    /* running 的 HP 恢复效果由 Battle.tick 处理 */
+    /* 跑步消耗与恢复在 Battle 的同一时间段结算。 */
   },
 
   /** 是否已学会练习（解锁后即视为学会） */
@@ -212,12 +222,14 @@ const Resources = {
       inspiration: this.inspiration,
       timeSand: this.timeSand,
       answerTickets: this.answerTickets,
+      rebirthDust: this.rebirthDust,
       mathStage: this.mathStage,
       inspirationEverDropped: this.inspirationEverDropped,
       skilltreeEverUnlocked: this.skilltreeEverUnlocked,
       currentActivity: this.currentActivity,
       practiceLearned: this.practiceLearned,
-      focusEverUnlocked: this.focusEverUnlocked
+      focusEverUnlocked: this.focusEverUnlocked,
+      practiceEverUnlocked: this.practiceEverUnlocked
     };
   },
 
@@ -231,13 +243,16 @@ const Resources = {
     this.inspiration = snapshot.inspiration ?? 0;
     this.timeSand = snapshot.timeSand ?? 0;
     this.answerTickets = snapshot.answerTickets ?? 0;
+    this.rebirthDust = snapshot.rebirthDust ?? 0;
     this.mathStage = Math.max(1, Math.min(10, Math.floor(snapshot.mathStage ?? 1)));
     this.inspirationEverDropped = snapshot.inspirationEverDropped ?? false;
     this.skilltreeEverUnlocked = snapshot.skilltreeEverUnlocked ?? false;
     this.currentActivity = snapshot.currentActivity ?? null;
     this.practiceLearned = snapshot.practiceLearned ?? false;
     this.focusEverUnlocked = snapshot.focusEverUnlocked ?? false;
+    this.practiceEverUnlocked = snapshot.practiceEverUnlocked ?? this.practiceLearned ?? false;
     if (this.thinkingPower >= this.FOCUS_UNLOCK_THRESHOLD) this.focusEverUnlocked = true;
+    this.isPracticeUnlocked();
 
     if (this.currentActivity === 'focus' && !this.isFocusUnlocked()) {
       this.currentActivity = null;

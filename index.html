@@ -7,110 +7,144 @@
   <link rel="icon" type="image/png" href="pics/icon.png">
   <link rel="apple-touch-icon" href="pics/icon.png">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/expedition.css">
 </head>
 <body>
-  <div class="game-container">
-    <!-- 左半部分：操作区 -->
-    <aside class="operation-panel">
-      <header class="panel-header">
-        <button class="panel-back-btn hidden" id="btn-panel-back" type="button">返回</button>
-        <div class="panel-tabs">
-          <button class="panel-tab active" id="tab-daily" data-tab="daily">日常</button>
-          <button class="panel-tab inspiration-unlockable locked" id="tab-campaign" data-tab="campaign">关卡</button>
-          <button class="panel-tab inspiration-unlockable locked tooltip-btn" id="tab-skilltree" data-tab="skilltree"
-            data-tooltip="首次获得灵感后解锁技能树">技能树</button>
-          <button class="panel-tab cards-unlockable locked" id="tab-cards" data-tab="cards">卡片</button>
-        </div>
-      </header>
+  <div class="expedition-shell game-container">
+    <header class="expedition-header">
+      <div class="expedition-brand"><img src="pics/icon.png" alt=""><strong>牛客娘</strong></div>
+      <nav class="expedition-nav" aria-label="游戏页签">
+        <button type="button" data-view="daily" id="tab-daily" class="active">远征</button>
+        <button type="button" data-view="roster" id="tab-roster">队伍</button>
+        <button type="button" data-view="recruit" id="tab-recruit" hidden>招募</button>
+        <button type="button" data-view="shop" id="tab-shop" hidden>商店</button>
+        <button type="button" data-view="skilltree" id="tab-skilltree" hidden>科技树</button>
+        <button type="button" data-view="campaign" id="tab-campaign" hidden>挑战</button>
+        <button type="button" data-view="cards" id="tab-cards" hidden>卡片</button>
+        <button type="button" data-view="rebirth" id="tab-rebirth" hidden>转生</button>
+      </nav>
+    </header>
+    <main class="expedition-main">
+      <section id="panel-daily" aria-label="远征">
+        <header class="frontline-header">
+          <div>
+            <div class="expedition-paper-control">
+              <span id="expedition-stage-number"></span>
+              <select id="expedition-paper" aria-label="选择试卷" hidden></select>
+            </div>
+            <h1 id="expedition-stage-name"></h1>
+          </div>
+          <div class="frontline-actions">
+            <button type="button" id="expedition-retreat" hidden>撤退</button>
+            <button type="button" id="expedition-recon">敌情</button>
+            <button type="button" class="expedition-primary" id="expedition-start">挑战</button>
+          </div>
+        </header>
+        <div id="expedition-arena" class="expedition-arena" aria-label="战场"></div>
+        <div class="frontline-status"><output id="expedition-status" aria-live="polite"></output><span id="expedition-clock"></span></div>
+        <div id="expedition-route" class="expedition-route" aria-label="本卷题目"></div>
+        <aside id="expedition-milestone" class="expedition-milestone" aria-live="polite" hidden>
+          <strong id="expedition-milestone-title"></strong>
+          <p>后续试卷仍可挑战，难度会明显上升。敬请期待更新。</p>
+        </aside>
+        <dialog class="expedition-recon" id="expedition-recon-dialog" aria-labelledby="expedition-recon-title">
+          <header><h2 id="expedition-recon-title">敌情</h2><form method="dialog"><button type="submit" aria-label="关闭敌情">×</button></form></header>
+          <div id="expedition-recon-list" class="expedition-recon-list"></div>
+        </dialog>
+      </section>
+      <section id="panel-roster" class="hidden" aria-label="队伍">
+        <header class="frontline-header"><h1>队伍</h1><div class="frontline-actions">
+          <button type="button" id="btn-formation-editor">阵容编辑</button>
+        </div></header>
+        <div id="expedition-roster"></div>
+        <dialog class="expedition-recon formation-editor" id="formation-editor" aria-labelledby="formation-editor-title">
+          <header><h2 id="formation-editor-title">阵容编辑</h2><form method="dialog"><button type="submit" aria-label="关闭阵容编辑">×</button></form></header>
+          <div id="formation-editor-slots" class="formation-editor-slots"></div>
+        </dialog>
+      </section>
+      <section id="panel-recruit" class="hidden" aria-label="招募">
+        <header class="frontline-header"><h1>招募</h1></header>
+        <div id="expedition-recruit"></div>
+      </section>
+      <section id="panel-shop" class="hidden" aria-label="商店">
+        <header class="frontline-header"><h1>商店</h1><span class="shop-balance" id="shop-balance"></span></header>
+        <div id="expedition-shop"></div>
+        <output id="shop-result" class="shop-result" aria-live="polite"></output>
+      </section>
+      <section id="panel-skilltree" class="hidden" aria-label="科技树">
+        <header class="frontline-header"><h1>科技树</h1></header>
+        <div id="expedition-tree" class="expedition-tree"></div>
+        <div id="expedition-talent-detail" class="expedition-talent-detail"></div>
+      </section>
+      <section id="panel-rebirth" class="hidden" aria-label="转生">
+        <header class="frontline-header"><h1>转生</h1></header>
+        <div id="expedition-rebirth"></div>
+      </section>
+      <section id="panel-campaign" class="hidden" aria-label="挑战">
+        <div class="campaign-display" id="campaign-display">
+          <div class="campaign-hub-view" id="campaign-hub-view">
+            <article class="math-region-card">
+              <div class="math-formula-backdrop" aria-hidden="true">
+                <span>e<sup>iπ</sup> + 1 = 0</span>
+                <span>∑ n = n(n + 1) / 2</span>
+                <span>ƒ(x) = x² + bx + c</span>
+                <span>∫ x dx = x² / 2</span>
+              </div>
+            <div class="campaign-subject-detail" id="campaign-subject-detail">
+              <div class="campaign-subject-main">
+                <strong id="campaign-subject-title">数学</strong>
+                <span id="campaign-current-rank">F</span>
+              </div>
+              <div class="campaign-mode-grid">
+                <button class="campaign-mode-card" id="btn-start-math-practice" type="button">
+                  练习
+                </button>
+                <button class="campaign-mode-card" id="btn-start-math-exam" type="button">
+                  考试
+                </button>
+              </div>
+            </div>
+            <section class="challenge-regions" id="challenge-regions">
+              <div class="region-toolbar">
+                <div id="challenge-region-tabs" class="region-tabs" aria-label="数学区域"></div>
+                <span id="challenge-score" hidden></span>
+              </div>
+              <div class="region-idle-row">
+                <span id="challenge-record"></span>
+                <button type="button" id="btn-region-idle">挂机</button>
+                <button type="button" class="region-drop-help tooltip-btn tooltip-multiline" data-tooltip-type="region-drops" aria-label="查看各稀有度掉率">?</button>
+              </div>
+              <progress id="challenge-progress" aria-label="挂机结算进度" max="30" value="0" hidden></progress>
+              <output id="challenge-recent" class="region-recent" aria-live="polite"></output>
+            </section>
+            </article>
+            <div class="campaign-result hidden" id="campaign-result"></div>
 
-      <div class="panel-tab-content" id="panel-daily">
-      <section class="resources">
-        <h2>资源</h2>
-        <div class="resource-item" data-resource="thinking">
-          <span class="resource-name">思维力</span>
-          <span class="resource-value" id="thinking-power">0</span>
-          <span class="resource-rate" id="thinking-rate">0/s</span>
-        </div>
-        <div class="resource-item focus-unlockable locked" data-resource="focus" id="focus-resource">
-          <span class="resource-name">专注力</span>
-          <span class="resource-value" id="focus-power">0</span>
-          <span class="resource-rate" id="focus-rate">0/s</span>
-        </div>
-        <div class="resource-item inspiration-unlockable locked" data-resource="inspiration" id="inspiration-resource">
-          <span class="resource-name">灵感</span>
-          <span class="resource-value" id="inspiration-power">0</span>
-        </div>
-        <div class="resource-item building-resource-unlockable locked tooltip-btn" data-resource="draft-paper" id="draft-paper-resource"
-          data-tooltip="刷题和主线会获得草稿纸，用于升级早期建筑">
-          <span class="resource-name">草稿纸</span>
-          <span class="resource-value" id="draft-paper-count">0</span>
-        </div>
-        <div class="resource-item mistake-resource-unlockable locked tooltip-btn" data-resource="mistake-notes" id="mistake-notes-resource"
-          data-tooltip="战败和刷题会获得错题笔记，用于失败补偿类建筑">
-          <span class="resource-name">错题笔记</span>
-          <span class="resource-value" id="mistake-notes-count">0</span>
-        </div>
-        <div class="resource-item review-resource-unlockable locked tooltip-btn" data-resource="review-tickets" id="review-tickets-resource"
-          data-tooltip="复习券用于解锁和进入刷题模式，刷题不会产出复习券">
-          <span class="resource-name">复习券</span>
-          <span class="resource-value" id="review-ticket-count">0</span>
-        </div>
-        <div class="resource-item memory-resource-unlockable locked tooltip-btn" data-resource="memory-shards" id="memory-shards-resource"
-          data-tooltip="记忆碎片来自关键题进度，用于升级章节型建筑">
-          <span class="resource-name">记忆碎片</span>
-          <span class="resource-value" id="memory-shards-count">0</span>
+            <div class="math-session-panel hidden" id="math-session-panel">
+              <div class="math-session-topbar">
+                <div>
+                  <p class="campaign-kicker" id="math-session-mode">练习</p>
+                  <h3 id="math-session-title">数学训练</h3>
+                </div>
+                <div class="math-session-stats">
+                  <span>剩余 <strong id="math-session-time">60.0s</strong></span>
+                  <span>正确 <strong id="math-session-correct">0</strong></span>
+                </div>
+              </div>
+              <div class="math-question-card">
+                <span class="math-question-source" id="math-question-source">第 1 关</span>
+                <div class="math-question-expression" id="math-question-expression">1 + 1</div>
+                <form class="math-answer-form" id="math-answer-form">
+                  <input id="math-answer-input" type="number" inputmode="numeric" autocomplete="off" placeholder="输入答案">
+                  <button class="modal-btn" type="submit">提交</button>
+                </form>
+                <p class="math-session-feedback" id="math-session-feedback"></p>
+              </div>
+              <button class="modal-btn modal-btn-close" id="btn-end-math-session" type="button">结束</button>
+            </div>
+          </div>
         </div>
       </section>
-
-      <section class="learning-section">
-        <h2>学习</h2>
-        <p class="current-activity" id="current-activity">空闲中...</p>
-        <div class="learning-buttons">
-          <button class="action-btn tooltip-btn" id="btn-collect-thinking" data-action="thinking"
-            data-tooltip="牛客娘练习思维">
-            收集思维力
-          </button>
-          <button class="action-btn focus-unlockable locked tooltip-btn" id="btn-collect-focus" data-action="focus"
-            data-tooltip="牛客娘练习专注">
-            收集专注力
-          </button>
-          <button class="action-btn running-unlockable locked tooltip-btn" id="btn-collect-running" data-action="running"
-            data-tooltip="牛客娘跑步恢复，血量 +3/秒（专注力 -0.5/秒，耗尽自动停止；仅在受伤恢复时有效）">
-            跑步
-          </button>
-        </div>
-      </section>
-
-      <section class="research-section practice-unlockable locked" id="practice-section">
-        <h2>研究</h2>
-        <div class="practice-buttons" id="practice-buttons">
-          <button class="action-btn tooltip-btn tooltip-research" id="btn-learn-practice"
-            data-tooltip-type="practice">练习</button>
-          <button class="action-btn running-research-unlockable locked tooltip-btn tooltip-research" id="btn-learn-running"
-            data-tooltip-type="running">跑步</button>
-          <button class="action-btn auto-practice-unlockable locked tooltip-btn tooltip-research" id="btn-learn-autopractice"
-            data-tooltip-type="autopractice">自动练习</button>
-          <button class="action-btn grind-research-unlockable locked tooltip-btn tooltip-research" id="btn-learn-grind"
-            data-tooltip-type="grind">刷题模式</button>
-        </div>
-      </section>
-
-      <section class="buildings-section building-panel-unlockable locked" id="buildings-section">
-        <div class="section-headline">
-          <h2>建筑</h2>
-          <span class="section-hint tooltip-btn" data-tooltip="建筑会自动产出资源或改善第一章体验；新建筑会随主线进度逐步出现">?</span>
-        </div>
-        <div class="building-grid" id="building-grid"></div>
-      </section>
-      </div>
-
-      <div class="panel-tab-content hidden" id="panel-campaign">
-        <section class="campaign-summary">
-          <h2>关卡</h2>
-          <p class="campaign-summary-text" id="campaign-summary-text">主线第 2 图解锁数学训练。语文训练将在主线第 10 图开放。</p>
-        </section>
-      </div>
-
       <div class="panel-tab-content hidden" id="panel-cards">
         <!-- 上：装配区 + 总属性 -->
         <div class="cards-top-row">
@@ -153,211 +187,27 @@
           </div>
         </div>
       </div>
-
-      <div class="panel-tab-content hidden" id="panel-skilltree">
-        <section class="skilltree-placeholder skilltree-locked-placeholder" id="skilltree-placeholder">
-          <p>首次获得灵感后解锁技能树</p>
-        </section>
-        <section class="skilltree-content hidden" id="skilltree-content">
-          <div class="skilltree-layer skilltree-layer-one">
-            <button class="action-btn skill-node skill-node-root tooltip-btn tooltip-skilltree" id="btn-upgrade-grammar"
-              data-tooltip-type="skill-grammar" style="grid-area: grammar;">语法 Lv.<em id="skill-grammar-lv">0</em></button>
-            <button class="action-btn skill-node skill-node-root tooltip-btn tooltip-skilltree" id="btn-upgrade-math"
-              data-tooltip-type="skill-math" style="grid-area: math;">数学 Lv.<em id="skill-math-lv">0</em></button>
-          </div>
-          <div class="skilltree-layer-lock tooltip-btn tooltip-skilltree" id="skilltree-layer2-lock" data-tooltip-type="skill-layer2-lock">🔒 第二层</div>
-          <div class="skilltree-layer skilltree-layer-two hidden" id="skilltree-layer2">
-            <div class="skilltree-arrow arrow-grammar-sequence"></div>
-            <div class="skilltree-arrow arrow-grammar-variable"></div>
-            <div class="skilltree-arrow arrow-math-addition"></div>
-            <div class="skilltree-arrow arrow-addition-subtraction"></div>
-            <button class="action-btn skill-node tooltip-btn tooltip-skilltree" data-skill-node="sequence"
-              data-tooltip-type="skill-node" style="grid-area: sequence;">顺序结构 Lv.<em id="skill-sequence-lv">0</em></button>
-            <button class="action-btn skill-node tooltip-btn tooltip-skilltree" data-skill-node="variable"
-              data-tooltip-type="skill-node" style="grid-area: variable;">变量类型 Lv.<em id="skill-variable-lv">0</em></button>
-            <button class="action-btn skill-node tooltip-btn tooltip-skilltree" data-skill-node="addition"
-              data-tooltip-type="skill-node" style="grid-area: addition;">加法 Lv.<em id="skill-addition-lv">0</em></button>
-            <button class="action-btn skill-node tooltip-btn tooltip-skilltree" data-skill-node="subtraction"
-              data-tooltip-type="skill-node" style="grid-area: subtraction;">减法 Lv.<em id="skill-subtraction-lv">0</em></button>
-          </div>
-          <div class="skilltree-layer-lock tooltip-btn tooltip-skilltree hidden" id="skilltree-layer3-lock" data-tooltip-type="skill-layer3-lock">🔒 第三层</div>
-        </section>
-      </div>
-
-    </aside>
-
-    <!-- 右半部分：展示区 -->
-    <main class="display-panel">
-      <div class="display-content" id="display-content">
-        <div class="placeholder" id="display-placeholder">
-          <p>牛客娘正在等待指令...</p>
-        </div>
-        <div class="activity-display hidden" id="activity-display">
-          <div class="avatar-area">
-            <img class="avatar" id="avatar" src="pics/learning.png" alt="牛客娘">
-          </div>
-          <p class="activity-text" id="activity-text"></p>
-          <p class="activity-rate" id="activity-rate"></p>
-        </div>
-
-        <div class="campaign-display hidden" id="campaign-display">
-          <div class="campaign-hub-view" id="campaign-hub-view">
-            <div class="campaign-hub-header">
-              <div>
-                <p class="campaign-kicker">Challenge</p>
-                <h2 class="campaign-title">关卡训练</h2>
-                <p class="campaign-description">通过练习熟悉题型，通过考试晋级。练习可获得时间之砂，用于快进或兑换答题券。</p>
-              </div>
-              <div class="campaign-rank-card">
-                <span class="campaign-rank-label">当前等级</span>
-                <strong id="campaign-current-rank">F</strong>
-              </div>
-            </div>
-
-            <div class="campaign-status-row">
-              <div class="campaign-status-item campaign-resource-item">
-                <span>时间之砂</span>
-                <strong id="campaign-time-sand">0</strong>
-                <button class="campaign-resource-add" id="btn-open-time-sand" type="button" title="兑换快进或答题券">+</button>
-              </div>
-              <div class="campaign-status-item">
-                <span>答题券</span>
-                <strong id="campaign-ticket-count">0</strong>
-              </div>
-              <div class="campaign-status-item">
-                <span>主线进度</span>
-                <strong id="campaign-main-map">第 1 图</strong>
-              </div>
-              <div class="campaign-status-item">
-                <span>考试规则</span>
-                <strong>60 秒限时</strong>
-              </div>
-            </div>
-
-            <div class="campaign-subject-grid" id="campaign-subject-grid"></div>
-
-            <div class="campaign-subject-detail" id="campaign-subject-detail">
-              <div>
-                <p class="campaign-kicker" id="campaign-subject-kicker">数学</p>
-                <h3 id="campaign-subject-title">数学训练 · F 级</h3>
-                <p id="campaign-subject-desc">从简单四则运算开始，训练牛客娘的计算直觉。</p>
-                <label class="campaign-rank-select-label" for="campaign-practice-rank">练习段位</label>
-                <select class="campaign-rank-select" id="campaign-practice-rank"></select>
-              </div>
-              <div class="campaign-mode-grid">
-                <button class="campaign-mode-card" id="btn-start-math-practice" type="button">
-                  <span>练习</span>
-                  <strong>60 秒连续做题</strong>
-                  <em>不限次数，按表现获得时间之砂</em>
-                </button>
-                <button class="campaign-mode-card" id="btn-start-math-exam" type="button">
-                  <span>考试</span>
-                  <strong>60 秒答对 8 题</strong>
-                  <em>消耗答题券，答错扣 5 秒并换题</em>
-                </button>
-              </div>
-            </div>
-
-            <div class="math-session-panel hidden" id="math-session-panel">
-              <div class="math-session-topbar">
-                <div>
-                  <p class="campaign-kicker" id="math-session-mode">练习</p>
-                  <h3 id="math-session-title">数学训练</h3>
-                </div>
-                <div class="math-session-stats">
-                  <span>剩余 <strong id="math-session-time">60.0s</strong></span>
-                  <span>正确 <strong id="math-session-correct">0</strong></span>
-                </div>
-              </div>
-              <div class="math-question-card">
-                <span class="math-question-source" id="math-question-source">第 1 关</span>
-                <div class="math-question-expression" id="math-question-expression">1 + 1</div>
-                <form class="math-answer-form" id="math-answer-form">
-                  <input id="math-answer-input" type="number" inputmode="numeric" autocomplete="off" placeholder="输入答案">
-                  <button class="modal-btn" type="submit">提交</button>
-                </form>
-                <p class="math-session-feedback" id="math-session-feedback"></p>
-              </div>
-              <button class="modal-btn modal-btn-close" id="btn-end-math-session" type="button">结束</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="cards-display hidden" id="cards-display"></div>
-
-        <!-- 学会练习后：属性 | 战斗记录 | 攻血 | 地图 -->
-        <div class="practice-display hidden" id="practice-display">
-          <!-- 1. 属性栏 -->
-          <div class="practice-block attributes-block">
-            <span class="attr-help tooltip-btn tooltip-multiline" id="attr-formula-help" data-tooltip="攻击 = 思维 × 知识点 × 手速 × 加成&#10;血量 = 码力 × 耐力 × 加成&#10;成就点会同时提升攻击和血量">?</span>
-            <div class="attr-row">
-              <span class="attr-item">思维 <em id="attr-siwei">1</em></span>
-              <span class="attr-item">知识点 <em id="attr-zhishi">1</em></span>
-              <span class="attr-item">手速 <em id="attr-shousu">1</em></span>
-              <span class="attr-item">码力 <em id="attr-mali">1</em></span>
-              <span class="attr-item">耐力 <em id="attr-naili">10</em></span>
-            </div>
-            <div class="attr-row inspiration-unlockable locked" id="attr-inspiration-rate">
-              <span class="attr-item">灵感掉率 <em id="attr-inspiration-rate-val">50%</em></span>
-            </div>
-          </div>
-
-          <!-- 2. 战斗记录 -->
-          <div class="practice-block battle-log-block">
-            <div class="battle-log-text" id="battle-log" aria-label="战斗记录"></div>
-          </div>
-
-          <!-- 3. 攻血栏（挑战按钮移到左侧地图栏） -->
-          <div class="practice-block combat-block">
-            <div class="combat-grid">
-              <div class="combat-col">
-                <div class="combat-head">
-                  <img class="combat-avatar-icon" src="pics/icon.png" alt="">
-                  <span class="combat-label">牛客娘</span>
-                </div>
-                <p class="combat-stat">攻击：<span id="combat-atk-self">1</span></p>
-                <div class="hp-bar-wrap">
-                  <span class="hp-text" id="hp-text-self">10/10</span>
-                  <div class="hp-bar" id="hp-bar-self">
-                    <div class="hp-fill" id="hp-fill-self"></div>
-                  </div>
-                </div>
-              </div>
-              <div class="combat-col">
-                <div class="combat-head">
-                  <span class="combat-label" id="combat-question-label">—</span>
-                </div>
-                <p class="combat-stat">攻击：<span id="combat-atk-enemy">0</span></p>
-                <div class="hp-bar-wrap">
-                  <span class="hp-text" id="hp-text-enemy">—</span>
-                  <div class="hp-bar" id="hp-bar-enemy">
-                    <div class="hp-fill" id="hp-fill-enemy"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. 地图（左侧挑战栏 + 题目网格） -->
-          <div class="practice-block map-block">
-            <div class="map-left">
-              <button class="challenge-column-btn" id="btn-challenge" disabled>练习</button>
-              <div class="battle-mode-toggle grind-mode-unlockable locked" id="battle-mode-toggle">
-                <button class="battle-mode-btn active tooltip-btn" id="btn-mode-push" type="button"
-                  data-tooltip="推关模式：挑战当前未通关题目，推进主线">推关</button>
-                <button class="battle-mode-btn tooltip-btn" id="btn-mode-grind" type="button"
-                  data-tooltip="刷题模式：重复刷已通关题，消耗复习券并获得草稿纸">刷题</button>
-              </div>
-              <button class="auto-challenge-btn auto-challenge-on hidden" id="btn-auto-challenge" title="点击关闭自动练习">自动练习</button>
-            </div>
-            <div class="map-right">
-              <p class="exam-label" id="exam-label">试卷1</p>
-              <div class="questions-grid" id="questions-grid"></div>
-            </div>
-          </div>
-        </div>
-      </div>
     </main>
+    <aside class="expedition-resources" aria-label="资源">
+      <h2>资源</h2>
+      <dl>
+        <div><dt>思维力</dt><dd id="thinking-power">0</dd></div>
+        <div><dt>专注力</dt><dd id="focus-power">0</dd></div>
+        <div id="expedition-recruit-row" hidden><dt>角色招募券</dt><dd id="expedition-recruit-tickets">0</dd></div>
+        <div id="expedition-sand-row" hidden><dt>时间之砂</dt><dd><span id="campaign-time-sand">0</span><button id="btn-open-time-sand" type="button" title="兑换快进或答题券" aria-label="兑换时间之砂">＋</button></dd></div>
+        <div id="expedition-ticket-row" hidden><dt>答题券</dt><dd id="campaign-ticket-count">0</dd></div>
+        <div id="expedition-dust-row" hidden><dt>转生点</dt><dd id="rebirth-dust-owned">0</dd></div>
+        <div id="expedition-inspiration-row" hidden><dt>灵感</dt><dd id="inspiration-power">0</dd></div>
+        <div id="expedition-core-row" hidden><dt>演算晶核</dt><dd id="expedition-cores">0</dd></div>
+      </dl>
+      <section class="expedition-farm" id="expedition-farm" hidden>
+        <h3>挂机</h3>
+        <span id="expedition-farm-stage"></span>
+        <progress max="10" value="0" id="expedition-farm-progress" aria-label="挂机收成进度"></progress>
+        <small id="expedition-farm-yield"></small>
+        <output id="expedition-farm-drop"></output>
+      </section>
+    </aside>
   </div>
 
   <!-- 底部存档菜单 -->
@@ -367,7 +217,7 @@
     <button class="save-menu-btn" id="btn-import" title="从 Base64 加载存档">加载</button>
     <button class="save-menu-btn" id="btn-achievements" title="查看成就">成就</button>
     <button class="save-menu-btn" id="btn-settings" title="打开设置">设置</button>
-    <button class="save-menu-btn" id="btn-version" title="查看版本更新">版本 1.0.1</button>
+    <button class="save-menu-btn" id="btn-version" title="查看更新日志">更新日志</button>
   </div>
 
   <!-- 保存对话框：显示 Base64，可复制 -->
@@ -400,8 +250,15 @@
   <!-- 版本更新日志 -->
   <div class="modal hidden" id="modal-version">
     <div class="modal-content">
-      <h3>版本更新</h3>
+      <h3>更新日志</h3>
       <div class="changelog-content">
+        <div class="changelog-version">
+          <strong>v1.1</strong>
+          <ul>
+            <li>试卷首领、行动条战斗和通关挂机。</li>
+            <li>角色招募、队伍训练及转生科技。</li>
+          </ul>
+        </div>
                         <div class="changelog-version">
                             <strong>v1.0.1</strong>
                             <ul>
@@ -436,14 +293,6 @@
         <p class="modal-hint">游戏会自动保存，也可以通过底部“保存/加载”手动备份。</p>
         <button class="modal-btn save-menu-btn-reset" id="btn-reset" type="button">重置数据</button>
       </div>
-      <div class="settings-section">
-        <h4>界面</h4>
-        <p class="modal-hint">数值会自动使用缩写显示，成就入口已移动到底部菜单。</p>
-      </div>
-      <div class="settings-section">
-        <h4>版本</h4>
-        <p class="modal-hint">当前版本：v1.0.1</p>
-      </div>
       <button class="modal-btn modal-btn-close" id="btn-close-settings" type="button">关闭</button>
     </div>
   </div>
@@ -454,7 +303,6 @@
         <section class="achievement-panel-summary">
           <div>
             <h2>成就</h2>
-            <p>成就点会直接提升牛客娘的攻击和血量。</p>
           </div>
           <div class="achievement-points-box">
             <span>成就点</span>
@@ -470,21 +318,6 @@
 
   <div class="achievement-toast-container" id="achievement-toast-container" aria-live="polite"></div>
 
-  <div class="modal hidden" id="modal-campaign-success">
-    <div class="modal-content modal-content-campaign-success">
-      <h3>通关成功</h3>
-      <div class="campaign-success-stars" id="campaign-success-stars">⭐</div>
-      <p class="campaign-success-line">已用操作数：<strong id="campaign-success-ops">0</strong></p>
-      <p class="campaign-success-line">满星要求：<strong id="campaign-success-rule">≤ 2 次</strong></p>
-      <p class="campaign-success-line">获得星星：<strong id="campaign-success-star-count">⭐ × 0</strong></p>
-      <div class="campaign-success-card-reward hidden" id="campaign-success-card-reward">
-        <div class="card-reward-label">卡片掉落</div>
-        <div class="card-reward-item" id="campaign-success-card-item"></div>
-      </div>
-      <button class="modal-btn" id="btn-campaign-success-confirm">返回地图</button>
-    </div>
-  </div>
-
   <div class="modal hidden" id="modal-time-sand">
     <div class="modal-content modal-content-time-sand">
       <h3>时间之砂</h3>
@@ -496,7 +329,7 @@
 
       <section class="exchange-section">
         <h4>兑换全局快进</h4>
-        <p class="exchange-desc">快进会结算挂机资源与主线图对战进度。</p>
+        <p class="exchange-desc">快进结算挂机收益，不推进战斗。</p>
         <div class="exchange-control">
           <button class="exchange-step-btn" id="btn-ff-minus" type="button">-</button>
           <strong><span id="exchange-ff-minutes">10</span> 分钟</strong>
@@ -541,27 +374,14 @@
     </div>
   </div>
 
-  <!-- 剧情演出层 -->
-  <div class="story-overlay hidden" id="story-overlay">
-    <div class="story-scene">
-      <img class="story-character" id="story-character" src="pics/search.png" alt="">
-      <div class="story-dialog-box">
-        <span class="story-speaker" id="story-speaker"></span>
-        <p class="story-text" id="story-text"></p>
-        <span class="story-advance-hint">点击继续</span>
-      </div>
-      <button class="story-skip-btn" id="story-skip-btn" type="button">跳过</button>
-    </div>
-    <!-- 跳过确认 -->
-    <div class="story-skip-confirm hidden" id="story-skip-confirm">
-      <div class="story-skip-card">
-        <p class="story-skip-title">跳过剧情？</p>
-        <p class="story-skip-summary" id="story-skip-summary"></p>
-        <div class="story-skip-actions">
-          <button class="story-skip-action-btn" id="story-skip-yes">跳过</button>
-          <button class="story-skip-action-btn story-skip-cancel" id="story-skip-no">继续观看</button>
-        </div>
-      </div>
+  <div class="modal hidden" id="modal-combat-formula">
+    <div class="modal-content modal-content-combat-formula">
+      <h3 id="combat-formula-title">攻击</h3>
+      <div class="combat-formula-total" id="combat-formula-total"></div>
+      <table class="combat-formula-table">
+        <tbody id="combat-formula-rows"></tbody>
+      </table>
+      <button class="modal-btn modal-btn-close" id="btn-close-combat-formula" type="button">关闭</button>
     </div>
   </div>
 
@@ -571,16 +391,34 @@
   <script src="js/resources.js"></script>
   <script src="js/buildings.js"></script>
   <script src="js/math_campaign.js"></script>
-  <script src="js/campaign/data.js"></script>
-  <script src="js/campaign/core.js"></script>
   <script src="js/skilltree.js"></script>
   <script src="js/achievements.js"></script>
   <script src="js/attributes.js"></script>
   <script src="js/exam.js"></script>
   <script src="js/battle.js"></script>
+  <script src="js/card_effects.js"></script>
   <script src="js/cards.js"></script>
+  <script src="js/challenge.js"></script>
+  <script src="js/rebirth.js"></script>
+  <script src="js/expedition/data.js"></script>
+  <script src="js/expedition/combat.js"></script>
+  <script src="js/expedition/equipment.js"></script>
+  <script src="js/expedition/progression.js"></script>
   <script src="js/game.js"></script>
   <script src="js/save.js"></script>
+  <script src="js/ui_helpers.js"></script>
+  <script src="js/ui/dialog_ui.js"></script>
+  <script src="js/tooltips.js"></script>
+  <script src="js/new_feature_marks.js"></script>
+  <script src="js/ui/cards_ui.js"></script>
+  <script src="js/ui/achievements_ui.js"></script>
+  <script src="js/ui/math_session_ui.js"></script>
+  <script src="js/ui/challenge_ui.js"></script>
+  <script src="js/ui/time_sand_ui.js"></script>
+  <script src="js/ui/save_ui.js"></script>
+  <script src="js/ui/expedition_ui.js"></script>
+  <script src="js/ui/shop_ui.js"></script>
+  <script src="js/app.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

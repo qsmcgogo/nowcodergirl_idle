@@ -1,0 +1,126 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const files = ['utils', 'resources', 'buildings', 'math_campaign', 'skilltree', 'achievements',
+  'attributes', 'exam', 'battle', 'card_effects', 'cards', 'challenge', 'rebirth',
+  'expedition/data', 'expedition/combat', 'expedition/equipment', 'expedition/progression', 'game', 'save'];
+const scripts = files.map(name => new vm.Script(fs.readFileSync(path.join(__dirname, '..', 'js', name + '.js'), 'utf8')));
+const simulate = new vm.Script(`
+  (() => {
+    const E = Expedition;
+    const rest = seconds => Game.advanceTime(seconds, false);
+    const rarity = { '专属': 4, SR: 3, R: 2, N: 1 };
+    const bought = [];
+    const budget = { initial: 60, retries: 2, retryWait: 90 };
+    const pickTeam = () => {
+      const best = Object.keys(E.heroes).sort((a, b) => {
+        const score = id => rarity[ExpeditionData.heroes[id].rarity] * 4 + E.heroes[id].stars * 2 + E.heroes[id].level;
+        return score(b) - score(a);
+      }).slice(0, 4);
+      for (const id of best) {
+        if (E.formation.includes(id)) continue;
+        const slot = E.formation.findIndex(current => !current || !best.includes(current));
+        E.deploy(id, slot);
+      }
+      return E.formation.filter(Boolean);
+    };
+    const prepare = () => {
+      while (E.draw()) {}
+      const party = pickTeam();
+      party.forEach(id => E.starUp(id));
+      if (E.rebirthCount) ['root', 'tactics', 'salvage', 'guard', 'edge', 'tempo', 'resolve'].forEach(id => E.learn(id));
+      const priorities = ['battle_growth', 'king_returns', 'normal', 'no_ac', 'timeout_combo'];
+      party.forEach(id => {
+        const skills = id === 'coder' ? priorities : ExpeditionData.heroes[id].skills;
+        for (let i = 0; i < 5; i++) skills.forEach(skill => E.learnSkill(id, skill));
+      });
+      const equipmentScore = item => {
+        const s = ExpeditionGear.defs[item].stats;
+        return (s.attack || 0) * 4 + (s.defense || 0) + (s.hp || 0) / 2 + (s.speed || 0) * 2;
+      };
+      for (const id of party) {
+        for (const slot of Object.keys(ExpeditionGear.slots)) {
+          const old = E.heroes[id].equipment[slot];
+          const choices = Object.keys(E.gearBag).filter(item => ExpeditionGear.fits(slot, item))
+            .sort((a, b) => equipmentScore(b) - equipmentScore(a));
+          if (choices.length && (!old || equipmentScore(choices[0]) > equipmentScore(old))) E.equip(id, slot, choices[0]);
+        }
+      }
+      while (party.slice().sort((a, b) => E.heroes[a].level - E.heroes[b].level).map(id => E.train(id)).some(Boolean)) {}
+      for (const id of Object.keys(E.gearBag)) {
+        while (E.gearBag[id] > 1 && E.sellGear(id)) {}
+      }
+      if (party.some(id => {
+        const cost = E.levelCost(id);
+        return cost?.cores > E.cores && Resources.thinkingPower >= cost.thinking && Resources.focusPower >= cost.focus;
+      })) {
+        const offer = E.coreOffer();
+        if (offer && offer.price <= 300 && E.buyCore()) bought.push(E.cleared);
+      }
+      while (party.slice().sort((a, b) => E.heroes[a].level - E.heroes[b].level).map(id => E.train(id)).some(Boolean)) {}
+      const cardScore = id => {
+        const bonus = Cards.getLevelBonus(id, Cards.getHighestLevel(id));
+        return (bonus.atkFlat || 0) * 3 + (bonus.atkPercent || 0) + (bonus.hpFlat || 0) / 4 +
+          (bonus.hpPercent || 0) + (bonus.battleSpeed || 0) + (bonus.bossDamage || 0) / 2 +
+          (bonus.normalDamage || 0) / 2 + (bonus.defenseFlat || 0) / 2 + (bonus.damageReduction || 0) * 100;
+      };
+      Cards.owned.forEach(({defId}) => Cards.mergeAll(defId));
+      const cards = Cards.owned.map(({defId}) => defId).sort((a, b) => cardScore(b) - cardScore(a));
+      cards.slice(0, Cards.SLOT_COUNT).forEach((id, slot) => Cards.equip(id, slot));
+    };
+    const checkPaper = paper => {
+      let retries = budget.retries;
+      rest(budget.initial);
+      prepare();
+      for (let q = E.nextQuestion(paper); q <= E.questionCount; q++) {
+        while (true) {
+          if (!E.start(paper, q)) throw Error('Unexpected lock: ' + paper + '/' + q);
+          for (let t = 0; t < ExpeditionCombat.LIMIT && E.isFighting(); t++) Game.advanceTime(1);
+          if (E.battle.result === 'win') break;
+          if (!retries--) return q;
+          rest(budget.retryWait);
+          prepare();
+        }
+      }
+      return null;
+    };
+    const reincarnations = [];
+    const reincarnate = () => {
+      if (!E.rebirth()) throw Error('Rebirth not available at ' + E.cleared);
+      reincarnations.push({ paper: E.cleared, multiplier: +E.lastRebirth.multiplier.toFixed(2) });
+    };
+    Game.init();
+    for (let paper = 1; paper <= E.stageCount; paper++) {
+      let wall = checkPaper(paper);
+      if (wall && E.rebirthCount === 1 && E.canRebirth()) {
+        reincarnate();
+        wall = checkPaper(paper);
+      }
+      if (wall) return {
+        cleared: E.cleared, wall: { paper, question: wall }, reincarnations, boughtCores: bought.length,
+        levels: E.formation.filter(Boolean).map(id => E.heroes[id].level)
+      };
+      if (paper === E.FIRST_REBIRTH_STAGE) {
+        prepare();
+        reincarnate();
+      }
+    }
+    return { cleared: E.cleared, wall: null, reincarnations };
+  })();
+`);
+
+const count = Math.max(1, Number(process.argv[2]) || 24);
+const results = Array.from({ length: count }, (_, index) => {
+  let state = Math.imul(index + 1, 0x9e3779b9) >>> 0;
+  const math = Object.create(Math);
+  math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 0x100000000);
+  const context = vm.createContext({ Math: math, Date, console, btoa, atob,
+    localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 1, clearTimeout() {} });
+  scripts.forEach(script => script.runInContext(context));
+  return { seed: index + 1, ...simulate.runInContext(context) };
+});
+const twice = results.filter(result => result.reincarnations.length === 2).map(result => result.cleared).sort((a, b) => a - b);
+const totals = Object.fromEntries([...new Set(twice)].map(paper => [paper, twice.filter(value => value === paper).length]));
+console.log(JSON.stringify({ samples: count, twoRebirths: twice.length, lastBossCleared: totals,
+  medianLastBoss: twice.length ? twice[Math.floor(twice.length / 2)] : null, results }, null, 2));

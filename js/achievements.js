@@ -23,8 +23,9 @@ const AchievementDefs = [
   { id: 'map_clear_100', category: 'map', title: '百图之证', desc: '通关主线第 100 图。', points: 10, chain: 'map_clear', order: 100, condition: () => Achievements.getClearedMapCount() >= 100 },
 
   { id: 'challenge_math_first', category: 'challenge', feature: 'math', title: '算式初醒', desc: '完成一次数学练习。', points: 1, chain: 'challenge_math', order: 1, condition: () => false },
-  { id: 'challenge_math_f_exam', category: 'challenge', feature: 'math', title: 'F 级小测', desc: '通过数学 F 级考试。', points: 1, chain: 'challenge_math', order: 2, condition: () => false },
-  { id: 'challenge_math_a_rank', category: 'challenge', feature: 'math', title: '心算如流', desc: '数学等级达到 A。', points: 2, chain: 'challenge_math', order: 3, condition: () => false },
+  { id: 'challenge_math_f_exam', category: 'challenge', feature: 'math', title: 'F 级小测', desc: '通过数学 F 级考试。', points: 1, chain: 'challenge_math', order: 2, condition: () => !!Challenge.records[1] },
+  { id: 'challenge_math_a_rank', category: 'challenge', feature: 'math', title: '心算如流', desc: '数学等级达到 A。', points: 2, chain: 'challenge_math', order: 3, condition: () => Resources.mathStage >= 6 },
+  { id: 'expedition_talent', category: 'skilltree', title: '枝叶初展', desc: '激活第一次远征科技。', points: 1, condition: () => typeof Expedition !== 'undefined' && Object.keys(Expedition.talents).length > 0 },
   { id: 'challenge_chinese_first', category: 'challenge', feature: 'chinese', title: '字句初鸣', desc: '完成一次语文练习。', points: 1, chain: 'challenge_chinese', order: 1, condition: () => false },
 
   { id: 'skill_grammar_1', category: 'skilltree', title: '语法萌芽', desc: '语法技能达到 1 级。', points: 1, chain: 'skill_grammar', order: 1, condition: () => SkillTree.grammarLevel >= 1 },
@@ -63,6 +64,7 @@ const Achievements = {
   },
 
   getClearedMapCount() {
+    if (typeof Expedition !== 'undefined') return Expedition.cleared;
     if (typeof Exam === 'undefined' || !Array.isArray(Exam.completed)) return 0;
     return Exam.completed.filter(row => Array.isArray(row) && row.length > 0 && row.every(Boolean)).length;
   },
@@ -82,7 +84,7 @@ const Achievements = {
   isCategoryUnlocked(category) {
     if (category === 'map') return true;
     if (category === 'challenge') return typeof Resources !== 'undefined' && Resources.isCampaignUnlocked();
-    if (category === 'skilltree') return typeof Resources !== 'undefined' && Resources.isSkilltreeUnlocked();
+    if (category === 'skilltree') return typeof Expedition !== 'undefined' ? Expedition.rebirthCount > 0 : Resources.isSkilltreeUnlocked();
     if (category === 'cards') return typeof Cards !== 'undefined' && Cards.isUnlocked();
     if (category === 'other') {
       return Resources.timeSand > 0 ||
@@ -119,6 +121,9 @@ const Achievements = {
 
   getVisibleDefs(category = null) {
     return AchievementDefs.filter(def =>
+      (typeof Expedition === 'undefined' ||
+        ((!def.id.startsWith('map_clear_') || def.order <= Expedition.stageCount) &&
+        (def.category !== 'skilltree' || def.id === 'expedition_talent' || this.achieved[def.id]))) &&
       (!category || def.category === category) &&
       this.isCategoryUnlocked(def.category) &&
       this.isFeatureUnlocked(def.feature) &&

@@ -1,0 +1,117 @@
+{
+  "generator": "Built-in image_gen",
+  "styleBrief": "Square premium hand-painted anime fantasy mathematical artifact. Centered readable object, deep muted green background, polished materials, no characters, no card frame, UI, watermark or text labels.",
+  "legacyAlias": {
+    "equals_init": "first_light"
+  },
+  "cards": [
+    {
+      "id": "number_candy",
+      "name": "数字软糖",
+      "file": "number_candy.png",
+      "subject": "Translucent mint, coral and lemon numeral gummy candies on a folded paper wrapper."
+    },
+    {
+      "id": "pencil",
+      "name": "演算铅笔",
+      "file": "pencil.png",
+      "subject": "A beautifully crafted teal mechanical pencil floating diagonally over a small open graph-paper notebook, graphite lines turn into luminous geometry, silver metal tip, tiny coral eraser."
+    },
+    {
+      "id": "gear",
+      "name": "心算齿轮",
+      "file": "gear.png",
+      "subject": "Three interlocking brass and turquoise crystal gears surrounding a tiny abacus core, delicate mechanical teeth and chalk arithmetic traces."
+    },
+    {
+      "id": "bookmark",
+      "name": "专注书签",
+      "file": "bookmark.png",
+      "subject": "An elegant jade bookmark with a deep red silk tassel resting between pages of a midnight green book, a thin translucent protective geometric veil."
+    },
+    {
+      "id": "matrix_paper",
+      "name": "方阵手稿",
+      "file": "matrix_paper.png",
+      "subject": "An unfurled blue graph manuscript with orderly square arrays rising from the page as translucent ivory cubes, fountain pen beside it."
+    },
+    {
+      "id": "sand_scale",
+      "name": "流沙刻度",
+      "file": "sand_scale.png",
+      "subject": "A silver hourglass with luminous turquoise sand, suspended measuring ticks orbiting its waist, burgundy cloth underneath."
+    },
+    {
+      "id": "circuit",
+      "name": "演算回路",
+      "file": "circuit.png",
+      "subject": "An intricate closed-loop floating circuit ring of jade glass and copper, small luminous arithmetic nodes, strong circular silhouette, magical mathematical artifact."
+    },
+    {
+      "id": "mind_matrix",
+      "name": "思维矩阵",
+      "file": "mind_matrix.png",
+      "subject": "A suspended three-dimensional lattice of clear crystal cubes, teal and lavender light connecting nodes, central bright ivory core, mysterious mathematical artifact."
+    },
+    {
+      "id": "first_light",
+      "name": "初解之光",
+      "file": "first_light.png",
+      "subject": "An ancient small stone arch in the shape of an equals sign, two horizontal luminous golden bars opening a dawn-lit mathematical gateway, fragments of dark stone."
+    },
+    {
+      "id": "order",
+      "name": "进退有序",
+      "file": "order.png",
+      "subject": "Two intertwined silver and jade ribbons shaped as opposing arrows forming a balanced flowing loop, small stone steps ascend and descend underneath."
+    },
+    {
+      "id": "momentum",
+      "name": "乘势而上",
+      "file": "momentum.png",
+      "subject": "A brilliant crystalline multiplication cross propelling upward like a comet, emerald and coral trails, layered angular mathematical prisms."
+    },
+    {
+      "id": "star_map",
+      "name": "百位星图",
+      "file": "star_map.png",
+      "subject": "An open celestial atlas with a hundred-point inspired grid of stars rising into a compact spherical constellation, silver ink, deep teal pages, amber stars."
+    },
+    {
+      "id": "edge",
+      "name": "聚念成锋",
+      "file": "edge.png",
+      "subject": "A single elegant luminous rapier formed from sharpened crystal pencil graphite and mathematical lines, silver jade blade, crimson accent, diagonal poised composition."
+    },
+    {
+      "id": "symphony",
+      "name": "运算交响",
+      "file": "symphony.png",
+      "subject": "A floating miniature silver harp whose strings form arithmetic curves, glowing golden notes and mathematical symbols dance between turquoise crystal resonators."
+    },
+    {
+      "id": "constant",
+      "name": "界内恒心",
+      "file": "constant.png",
+      "subject": "A radiant emerald heart-shaped faceted crystal protected inside a pair of massive silver bracket-shaped shields, stable symmetrical emblem, warm inner light."
+    },
+    {
+      "id": "resonance",
+      "name": "方阵共鸣",
+      "file": "resonance.png",
+      "subject": "Four interlocking square crystal frames suspended at different angles around a brilliant central star, teal gold and coral resonant waves, clean geometric magical artifact."
+    },
+    {
+      "id": "crown",
+      "name": "推演之冠",
+      "file": "crown.png",
+      "subject": "A regal silver and pale gold crown formed from branching proof-tree geometry, emerald gemstone nodes, open theorem scroll beneath, majestic but readable."
+    },
+    {
+      "id": "power_star",
+      "name": "幂之星",
+      "file": "power_star.png",
+      "subject": "A magnificent six-point crystalline star with nested smaller stars repeating within its facets, exponent-like ascending sparks, white gold and turquoise with subtle magenta, ultimate mathematical artifact."
+    }
+  ]
+}

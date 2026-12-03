@@ -175,6 +175,15 @@ const SkillTree = {
       this.additionLevel + this.subtractionLevel;
   },
 
+  reset() {
+    this.grammarLevel = 0;
+    this.mathLevel = 0;
+    this.sequenceLevel = 0;
+    this.variableLevel = 0;
+    this.additionLevel = 0;
+    this.subtractionLevel = 0;
+  },
+
   getSnapshot() {
     return {
       grammarLevel: this.grammarLevel,
