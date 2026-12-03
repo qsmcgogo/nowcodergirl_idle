@@ -30,7 +30,9 @@ const ExpeditionGear = {
   catalog: {
     pencil: { price: 90 },
     sleeve: { price: 90 },
-    charm: { price: 90 }
+    charm: { price: 90 },
+    crossover: { price: 6000, minStage: 20, node: 'forge', limit: 1 },
+    originSeal: { price: 24000, minStage: 35, node: 'horizon', limit: 1 }
   },
 
   clearReward(paper) {

@@ -57,17 +57,21 @@ const ExpeditionData = {
         ...(ExpeditionRoleKits.roles[id] ? { mana: { max: 100, gain: 12 }, ...ExpeditionRoleKits.roles[id] } : ExpeditionRoleOverrides[id]), rarity }])
     ))
   },
-  recruitment: { tiers: ExpeditionRoles, duplicateShards: 10 },
+  recruitment: {
+    tiers: ExpeditionRoles,
+    duplicateShards: 10,
+    contracts: { ssr01: 8, ur01: 16 }
+  },
   transcendence: {
-    firstPaper: 20, paperGrowth: 1.35,
+    firstPaper: 20, paperGrowth: 1.32,
     nodes: {
-      archive: { name: '折光档案', cost: 2, desc: '解锁 SSR 角色招募' },
-      forge: { name: '星炉', cost: 2, desc: '解锁 SSR 远征装备掉落' },
+      archive: { name: '折光档案', cost: 2, desc: '解锁 SSR 角色招募与定向招募' },
+      forge: { name: '星炉', cost: 2, desc: '解锁 SSR 远征装备掉落与商店首购' },
       insight: { name: '寻星', cost: 2, growth: 1.65, desc: '每级 R 及以上招募权重 +12%' },
       memory: { name: '恒迹', cost: 2, growth: 1.65, desc: '每级远征思维力、专注力收益 ×1.15' },
       resonance: { name: '共鸣', cost: 2, growth: 1.65, desc: '每级攻击、血量 ×1.35，独立乘区' },
-      origin: { name: '原点档案', parent: 'archive', paper: 35, cost: 7, desc: '解锁 UR 角色招募' },
-      horizon: { name: '界外星炉', parent: 'forge', paper: 35, cost: 7, desc: '解锁 UR 远征装备掉落' }
+      origin: { name: '原点档案', parent: 'archive', paper: 35, cost: 5, desc: '解锁 UR 角色招募与定向招募' },
+      horizon: { name: '界外星炉', parent: 'forge', paper: 35, cost: 5, desc: '解锁 UR 远征装备掉落与商店首购' }
     }
   },
   coreShop: { basePrice: 60, priceStep: 30 },

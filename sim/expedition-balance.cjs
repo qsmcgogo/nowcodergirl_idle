@@ -12,7 +12,20 @@ const simulate = new vm.Script(`
     const rest = seconds => Game.advanceTime(seconds, false);
     const rarity = { '专属': 4, UR: 6, SSR: 5, SR: 3, R: 2, N: 1 };
     const bought = [];
+    const contracted = [], purchasedGear = [];
     const budget = late ? { initial: 300, retries: 3, retryWait: 600 } : { initial: 60, retries: 2, retryWait: 90 };
+    const studySubjects = [LanguageCampaign, ProgrammingCampaign];
+    const applyStudy = () => {
+      if (!study) return;
+      for (const subject of studySubjects) {
+        const rank = subject.rank;
+        if (!subject.isUnlocked() || rank > (rarePath === 'gear' ? 5 : 4) || rank > E.cleared - subject.unlockPaper + 1 || Resources.answerTickets < 1) continue;
+        const elapsed = 36 + 6 * rank;
+        if (!subject.complete(rank, elapsed)) continue;
+        Resources.answerTickets--;
+        Resources.addTimeSand(10 * Resources.getMathPracticeTimeSand(rank, subject.examTarget(rank)));
+      }
+    };
     const pickTeam = () => {
       const best = Object.keys(E.heroes).sort((a, b) => {
         const score = id => rarity[ExpeditionData.heroes[id].rarity] * 4 + E.heroes[id].stars * 2 + E.heroes[id].level;
@@ -26,7 +39,14 @@ const simulate = new vm.Script(`
       return E.formation.filter(Boolean);
     };
     const prepare = () => {
-      while (E.draw()) {}
+      if (rarePath === 'role') {
+        for (const id of ['ssr01', 'ur01']) if (E.recruitContract(id)) contracted.push(id);
+      }
+      const reserveTickets = rarePath === 'role' && !E.heroes.ur01 && E.cleared >= 10;
+      if (!reserveTickets) while (E.draw()) {}
+      if (rarePath === 'gear') {
+        for (const id of ['crossover', 'originSeal']) if (E.buyGear(id)) purchasedGear.push(id);
+      }
       const party = pickTeam();
       party.forEach(id => E.starUp(id));
       if (E.rebirthCount) ['root', 'tactics', 'salvage', 'guard', 'edge', 'tempo', 'resolve'].forEach(id => E.learn(id));
@@ -71,6 +91,7 @@ const simulate = new vm.Script(`
     };
     const checkPaper = paper => {
       let retries = budget.retries;
+      applyStudy();
       rest(budget.initial);
       prepare();
       for (let q = E.nextQuestion(paper); q <= E.questionCount; q++) {
@@ -90,6 +111,12 @@ const simulate = new vm.Script(`
       if (!E.rebirth()) throw Error('Rebirth not available at ' + E.cleared);
       reincarnations.push({ paper: E.cleared, multiplier: +E.lastRebirth.multiplier.toFixed(2) });
     };
+    const summary = wall => ({
+      cleared: E.cleared, wall, reincarnations, transcendences: E.transcendCount, boughtCores: bought.length,
+      levels: E.formation.filter(Boolean).map(id => E.heroes[id].level),
+      study: studySubjects.map(subject => subject.rank - 1),
+      rare: { nodes: Object.keys(E.transcendNodes), contracted, purchasedGear, tickets: E.recruitTickets, sand: Resources.timeSand }
+    });
     Game.init();
     for (let paper = 1; paper <= ExpeditionData.extension.benchmarkPapers; paper++) {
       let wall = checkPaper(paper);
@@ -98,30 +125,33 @@ const simulate = new vm.Script(`
         reincarnate();
         wall = checkPaper(paper);
       }
-      if (wall) return {
-        cleared: E.cleared, wall: { paper, question: wall }, reincarnations, transcendences: E.transcendCount, boughtCores: bought.length,
-        levels: E.formation.filter(Boolean).map(id => E.heroes[id].level)
-      };
+      if (wall) return summary({ paper, question: wall });
       if (paper === E.FIRST_REBIRTH_STAGE) {
         prepare();
         reincarnate();
       }
       if (late && E.canTranscend()) {
         E.transcend();
-        for (const id of ['resonance', 'memory', 'archive', 'forge', 'insight']) E.learnTranscendNode(id);
+        const tech = rarePath === 'role' ? ['archive', 'origin'] : ['forge', 'horizon'];
+        if (rarePath && E.transcendCount > 1) {
+          for (const id of tech) E.learnTranscendNode(id);
+          if (E.transcendNodes[tech[1]]) E.learnTranscendNode('resonance');
+        } else for (const id of ['resonance', 'memory', 'archive', 'forge', 'insight']) E.learnTranscendNode(id);
       }
     }
-    return { cleared: E.cleared, wall: null, reincarnations, transcendences: E.transcendCount };
+    return summary(null);
   })();
 `);
 
 const count = Math.max(1, Number(process.argv[2]) || 24);
-const late = process.argv.includes('--late');
+const rarePath = process.argv.includes('--rare-role') ? 'role' : process.argv.includes('--rare-gear') ? 'gear' : '';
+const study = !!rarePath || process.argv.includes('--study');
+const late = study || process.argv.includes('--late');
 const results = Array.from({ length: count }, (_, index) => {
   let state = Math.imul(index + 1, 0x9e3779b9) >>> 0;
   const math = Object.create(Math);
   math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 0x100000000);
-  const context = vm.createContext({ Math: math, Date, console, btoa, atob, late,
+  const context = vm.createContext({ Math: math, Date, console, btoa, atob, late, study, rarePath,
     localStorage: { getItem: () => null, setItem() {} }, setTimeout: () => 1, clearTimeout() {} });
   scripts.forEach(script => script.runInContext(context));
   return { seed: index + 1, ...simulate.runInContext(context) };
@@ -129,5 +159,5 @@ const results = Array.from({ length: count }, (_, index) => {
 const twice = results.filter(result => result.reincarnations.length === 2).map(result => result.cleared).sort((a, b) => a - b);
 const papers = late ? results.map(result => result.cleared).sort((a, b) => a - b) : twice;
 const totals = Object.fromEntries([...new Set(papers)].map(paper => [paper, papers.filter(value => value === paper).length]));
-console.log(JSON.stringify({ samples: count, mode: late ? 'late' : 'standard', twoRebirths: twice.length, lastBossCleared: totals,
+console.log(JSON.stringify({ samples: count, mode: rarePath ? `rare-${rarePath}` : study ? 'study' : late ? 'late' : 'standard', twoRebirths: twice.length, lastBossCleared: totals,
   medianLastBoss: papers.length ? papers[Math.floor(papers.length / 2)] : null, results }, null, 2));

@@ -5,6 +5,19 @@ const NowCoderGirlIdleApp = (() => {
   let pendingAchievementUpdate = true;
   const panels = ['daily', 'roster', 'recruit', 'shop', 'skilltree', 'campaign', 'cards', 'rebirth', 'transcend'];
 
+  function renderChallengeRanks(subject, campaign) {
+    const select = $(subject + '-current-rank');
+    const key = `${campaign.rank}:${campaign.selectedRank}`;
+    if (select.dataset.ranks === key) return;
+    select.dataset.ranks = key;
+    const low = campaign.rank <= 16 ? 1 : Math.max(1, campaign.selectedRank - 5);
+    const high = campaign.rank <= 16 ? campaign.rank : Math.min(campaign.rank, campaign.selectedRank + 5);
+    const ranks = [...new Set([1, ...Array.from({ length: high - low + 1 }, (_, i) => low + i), campaign.rank])];
+    select.replaceChildren(...ranks.map(rank => new Option(MathCampaign.rankName(rank), rank)));
+    select.value = campaign.selectedRank;
+    select.disabled = campaign.rank <= 1;
+  }
+
   function availability() {
     return {
       daily: true, roster: true, recruit: Expedition.isRecruitmentOpen(), shop: Expedition.isShopOpen(),
@@ -21,7 +34,16 @@ const NowCoderGirlIdleApp = (() => {
       const open = campaign.isUnlocked();
       $(subject + '-lock').hidden = open || !revealed;
       $(subject + '-region-card').hidden = !open;
-      $(subject + '-current-rank').textContent = MathCampaign.rankName(campaign.rank);
+      if (open) renderChallengeRanks(subject, campaign);
+      const annotation = $(subject + '-annotation');
+      const score = open ? campaign.annotationScore() : 0;
+      annotation.hidden = !score;
+      if (score) {
+        const label = subject === 'language' ? '受到伤害' : '首领有效防御';
+        const result = `${label} ×${Number((campaign.annotationBase ** score).toPrecision(4))}`;
+        if (annotation.textContent !== result) annotation.textContent = result;
+        annotation.title = `纪录批注 ${Number(score.toFixed(2))}`;
+      }
       NewFeatureMarks.assign($(`btn-start-${subject}-practice`), subject + '-practice', open);
     }
     const result = MathSessionUi.lastResult;
@@ -106,6 +128,11 @@ const NowCoderGirlIdleApp = (() => {
     CardsUi.init({ refreshUI: update, getActivePanel: () => activePanel });
     AchievementsUi.init({ refreshUI: update });
     MathSessionUi.init({ refreshUI: update, getSelectedSubject: () => 'math', getSelectedPracticeStage: () => Challenge.selected });
+    for (const [subject, campaign] of [['language', LanguageCampaign], ['programming', ProgrammingCampaign]]) {
+      $(subject + '-current-rank').addEventListener('change', event => {
+        if (!MathSessionUi.hasRunningSession() && campaign.select(Number(event.target.value))) update();
+      });
+    }
     TimeSandUi.init({ refreshUI: update, switchPanel });
     SaveUi.init({ refreshUI: update, importSaveFromBase64 });
 

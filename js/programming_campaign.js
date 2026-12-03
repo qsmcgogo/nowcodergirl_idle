@@ -1,6 +1,7 @@
 const ProgrammingCampaign = {
   ...RankedChallenge,
   unlockPaper: 30,
+  annotationBase: 0.86,
   records: {},
   operations: {
     add: { name: '+3', apply: n => n + 3 },

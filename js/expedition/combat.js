@@ -85,14 +85,14 @@ const ExpeditionCombat = {
       const perks = actor.perks || {};
       const targetPerks = target.perks || {};
       const attack = actor.attack * this.scale(actor, 'attack');
-      const defense = target.defense * this.scale(target, 'defense');
+      const defense = target.defense * this.scale(target, 'defense') * (target.boss ? actor.study?.bossDefense ?? 1 : 1);
       const bonus = ((target.boss ? perks.bossDamage : perks.normalDamage) || 0) +
         (groupHit ? (perks.groupDamage || 0) : 0);
       const lowHp = actor.hp <= actor.maxHp * 0.35 ? (perks.lowHpDamage || 0) : 0;
       const reduction = (targetPerks.damageReduction || 0) + (actor.boss ? (targetPerks.bossReduction || 0) : 0);
       const power = (skill.power ?? 1) * (gaugeBreak ? 2 : 1);
       damage = Math.max(1, Math.round(attack * power * (1 + (bonus + lowHp) / 100) *
-        this.defenseFactor(defense) * Math.exp(-reduction)));
+        this.defenseFactor(defense) * Math.exp(-reduction) * (target.study?.incoming ?? 1)));
       if (target.ward) {
         damage = Math.max(1, Math.round(damage * (1 - target.ward.amount)));
         target.ward = null;

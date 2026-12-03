@@ -1,6 +1,7 @@
 const LanguageCampaign = {
   ...RankedChallenge,
   unlockPaper: 20,
+  annotationBase: 0.95,
   records: {},
   words: [
     '画蛇添足', '亡羊补牢', '对牛弹琴', '掩耳盗铃', '守株待兔', '杯弓蛇影',

@@ -271,6 +271,10 @@ progress::-moz-progress-bar { background: currentColor; border-radius: 2px; }
 .recruit-display img, .recruit-display .role-placeholder { width: 142px; aspect-ratio: 1; border-radius: 6px; }
 .recruit-display span, .recruit-layout > small { color: var(--text-muted); }
 .recruit-display .recruit-symbol { font-size: 70px; color: var(--accent); }
+.recruit-contracts { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.recruit-contracts button { display: grid; justify-items: start; gap: 3px; max-width: 100%; padding: 8px 11px; border: 1px solid var(--border); border-radius: 6px; background: #1d2822; color: var(--text); cursor: pointer; }
+.recruit-contracts button:disabled { opacity: 0.6; cursor: default; }
+.recruit-contracts small, .recruit-contracts strong span { color: var(--text-muted); font-size: 11px; }
 .rebirth-expedition { max-width: 400px; display: grid; gap: 9px; justify-items: start; }
 .rebirth-expedition dl { width: 100%; border-block: 1px solid var(--border); padding-top: 10px; }
 .transcend-tree { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 14px; }

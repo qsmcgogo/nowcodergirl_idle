@@ -129,11 +129,12 @@
             </button>
             <article class="math-region-card language-region-card" id="language-region-card" hidden>
               <div class="campaign-subject-detail">
-                <div class="campaign-subject-main"><strong>语文</strong><span id="language-current-rank">F</span></div>
+                <div class="campaign-subject-main"><strong>语文</strong><select id="language-current-rank" aria-label="语文段位"></select></div>
                 <div class="campaign-mode-grid">
                   <button type="button" class="campaign-mode-card" id="btn-start-language-practice">练习</button>
                   <button type="button" class="campaign-mode-card" id="btn-start-language-exam">考试</button>
                 </div>
+                <output id="language-annotation" class="campaign-annotation" hidden></output>
               </div>
             </article>
             <button class="campaign-locked-subject-card language-lock" id="programming-lock" type="button" aria-label="编程未开放" data-tooltip="通关第 30 卷开放" hidden>
@@ -141,11 +142,12 @@
             </button>
             <article class="math-region-card language-region-card programming-region-card" id="programming-region-card" hidden>
               <div class="campaign-subject-detail">
-                <div class="campaign-subject-main"><strong>编程</strong><span id="programming-current-rank">F</span></div>
+                <div class="campaign-subject-main"><strong>编程</strong><select id="programming-current-rank" aria-label="编程段位"></select></div>
                 <div class="campaign-mode-grid">
                   <button type="button" class="campaign-mode-card" id="btn-start-programming-practice">练习</button>
                   <button type="button" class="campaign-mode-card" id="btn-start-programming-exam">考试</button>
                 </div>
+                <output id="programming-annotation" class="campaign-annotation" hidden></output>
               </div>
             </article>
             <div class="campaign-result hidden" id="campaign-result"></div>
@@ -287,6 +289,13 @@
     <div class="modal-content">
       <h3>更新日志</h3>
       <div class="changelog-content">
+        <div class="changelog-version">
+          <strong>v1.2.1</strong>
+          <ul>
+            <li>语文、编程纪录转化为远征减伤与首领破防，支持重考旧段位。</li>
+            <li>第 35 卷可完成第三次超越。新增稀有角色定向招募与稀有装备首购。</li>
+          </ul>
+        </div>
         <div class="changelog-version">
           <strong>v1.2.0</strong>
           <ul>

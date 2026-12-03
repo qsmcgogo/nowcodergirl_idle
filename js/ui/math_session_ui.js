@@ -104,7 +104,7 @@ const MathSessionUi = {
     const campaign = this.campaignFor(subject);
     if (!campaign.isUnlocked() || this.hasRunningSession() || (mode === 'exam' && !this.spendAnswerTicket())) return;
     this.lastResult = null;
-    this.session = this.createSession(mode, campaign.rank, subject);
+    this.session = this.createSession(mode, campaign.selectedRank, subject);
     this.refreshUI?.();
     document.querySelector('#challenge-answer-choices button:not(:disabled)')?.focus();
   },

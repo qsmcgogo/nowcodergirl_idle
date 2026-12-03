@@ -1090,6 +1090,8 @@ body {
 .campaign-hub-view.session-active .math-region-card { display: none; }
 .language-region-card { min-height: auto; background: #2a2923; border-color: #555140; }
 .language-region-card .campaign-subject-detail { padding-bottom: 0; }
+.campaign-annotation { color: var(--text-muted); margin-top: -12px; font-size: 12px; }
+.language-region-card .campaign-subject-main select { max-width: 48%; min-height: 32px; padding: 2px 5px; background: var(--bg-card); color: var(--accent); border: 1px solid var(--border); border-radius: 5px; font: inherit; font-weight: 700; }
 .programming-region-card { background: #233031; border-color: #395255; }
 .campaign-locked-subject-card.language-lock { width: min(100%, 380px); }
 

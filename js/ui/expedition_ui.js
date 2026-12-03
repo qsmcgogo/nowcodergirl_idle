@@ -104,8 +104,8 @@ const ExpeditionUi = {
       const canPlay = e.canSelectQuestion(this.stage, n);
       const isCleared = n <= (e.paperProgress[this.stage] || 0);
       const milestone = question.boss && (this.stage === ExpeditionData.transcendence.firstPaper ? '超越' :
-        this.stage === ProgrammingCampaign.unlockPaper ? '编程' : '');
-      const unlocks = milestone === '超越' ? '超越、语文' : milestone;
+        this.stage === ProgrammingCampaign.unlockPaper ? '编程' : this.stage === ExpeditionData.transcendence.nodes.origin.paper ? '原点' : '');
+      const unlocks = ({ 超越: '超越、语文', 原点: 'UR 超越科技' })[milestone] || milestone;
       const label = question.boss ? `第 ${n} 题 · 最终首领${unlocks ? ' · ' + unlocks : ''}` : question.name;
       return `<button type="button" data-question="${n}" class="route-stop ${isCleared ? 'cleared' : ''} ${question.boss ? 'boss' : ''}"
         aria-pressed="${n === this.question}" ${!canPlay || e.isFighting() ? 'disabled' : ''} aria-label="${label}" title="${label}">
@@ -412,10 +412,18 @@ const ExpeditionUi = {
     const e = Expedition, result = this.drawResult;
     const hero = result && ExpeditionData.heroes[result.id];
     const odds = e.recruitmentTiers().map(({ rarity, chance }) => `${rarity} ${Number((chance * 100).toFixed(2))}%`).join(' · ');
+    const contracts = Object.keys(ExpeditionData.recruitment.contracts).flatMap(id => {
+      const price = e.contractOffer(id);
+      if (price == null) return [];
+      const { name, rarity } = ExpeditionData.heroes[id];
+      return [`<button type="button" data-contract="${id}" ${e.isFighting() || e.recruitTickets < price ? 'disabled' : ''}>
+        <strong>${name} <span>${rarity}</span></strong><small>定向招募 · ${price} 券</small></button>`];
+    });
     const html = `<div class="recruit-layout">
       <div class="recruit-display">${hero ? `${this.portrait(hero)}<strong>${hero.name} · ${hero.rarity}</strong><span>${result.isNew ? '加入队伍' : '碎片 +' + result.shards}</span>` : '<span class="recruit-symbol" aria-hidden="true">✦</span>'}</div>
       <button type="button" class="expedition-primary" data-draw ${e.isFighting() || !e.recruitTickets ? 'disabled' : ''}>招募 ×1</button>
       <small title="${odds}">角色招募券 ×${e.recruitTickets} · <abbr title="${odds}">概率</abbr></small>
+      ${contracts.length ? `<div class="recruit-contracts">${contracts.join('')}</div>` : ''}
     </div>`;
     this.replace('recruit', this.el('expedition-recruit'), html);
   },
@@ -604,9 +612,16 @@ const ExpeditionUi = {
       const select = event.target.closest('[data-gear-slot]');
       if (select) persist(Expedition.equip(this.hero, select.dataset.gearSlot, select.value));
     });
-    this.el('expedition-recruit').addEventListener('click', event => {
-      if (!event.target.closest('[data-draw]')) return;
-      const result = Expedition.draw();
+    this.el('expedition-recruit').addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button || button.disabled) return;
+      const id = button.dataset.contract;
+      if (id) {
+        const price = Expedition.contractOffer(id);
+        if (price == null || !await DialogUi.confirm(`消耗 ${price} 张角色招募券，招募「${ExpeditionData.heroes[id].name}」。`,
+          { title: '定向招募', accept: '招募' })) return;
+      } else if (!button.hasAttribute('data-draw')) return;
+      const result = id ? Expedition.recruitContract(id) : Expedition.draw();
       if (result) this.drawResult = result;
       persist(result);
     });

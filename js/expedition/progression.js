@@ -75,7 +75,7 @@ const Expedition = {
   shopOffer(id) {
     if (!this.isShopOpen() || !Object.hasOwn(ExpeditionGear.catalog, id) || !Object.hasOwn(ExpeditionGear.defs, id)) return null;
     const offer = ExpeditionGear.catalog[id];
-    if (this.cleared < (offer.minStage || 0) || !Number.isSafeInteger(offer.price) ||
+    if (this.cleared < (offer.minStage || 0) || (offer.node && !this.transcendNodes[offer.node]) || !Number.isSafeInteger(offer.price) ||
         offer.price <= ExpeditionGear.sellPrice(id)) return null;
     if (offer.limit != null && (!Number.isSafeInteger(offer.limit) || offer.limit < 0)) return null;
     const remaining = offer.limit == null ? null : Math.max(0, offer.limit - (this.shopPurchases[id] || 0));
@@ -111,7 +111,6 @@ const Expedition = {
 
   draw(rng = Math.random) {
     if (this.isFighting() || !this.isRecruitmentOpen() || this.recruitTickets < 1) return null;
-    const { duplicateShards } = ExpeditionData.recruitment;
     const entries = this.recruitmentTiers();
     let roll = rng();
     const tier = entries.find(({ chance }) => {
@@ -122,6 +121,25 @@ const Expedition = {
     const id = tier.ids[Math.min(tier.ids.length - 1, Math.floor(roll / tier.chance * tier.ids.length))];
     this.recruitTickets--;
     this.draws++;
+    return this.recruitHero(id);
+  },
+
+  contractOffer(id) {
+    const { contracts, tiers } = ExpeditionData.recruitment;
+    if (!this.isRecruitmentOpen() || !Object.hasOwn(contracts, id) || Object.hasOwn(this.heroes, id)) return null;
+    const tier = tiers[ExpeditionData.heroes[id].rarity];
+    return this.transcendNodes[tier.unlock] ? contracts[id] : null;
+  },
+
+  recruitContract(id) {
+    const price = this.contractOffer(id);
+    if (this.isFighting() || price == null || this.recruitTickets < price) return null;
+    this.recruitTickets -= price;
+    return this.recruitHero(id);
+  },
+
+  recruitHero(id) {
+    const { duplicateShards } = ExpeditionData.recruitment;
     const isNew = !this.heroes[id];
     if (isNew) {
       this.heroes[id] = this.newHero();
@@ -324,6 +342,7 @@ const Expedition = {
     return { heroId: id, name: def.name, image: def.image, rarity: def.rarity, slot,
       attack: total(breakdown.attack), defense: total(breakdown.defense), hp: total(breakdown.hp), speed: total(breakdown.speed),
       perks: bonuses, breakdown, bond, modifierSoftCaps: def.modifierSoftCaps,
+      study: { incoming: LanguageCampaign.annotationMultiplier(), bossDefense: ProgrammingCampaign.annotationMultiplier() },
       normalPower, maxMp: def.mana?.max, mpGain: def.mana?.gain,
       skills: this.skillPriority(id).map(key => this.heroSkill(key, hero.skills[key])) };
   },
