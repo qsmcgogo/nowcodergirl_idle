@@ -1,4 +1,5 @@
 name: Publish game to GitHub Pages
+# Redeploy the approved v1.2.1 game tree without changing game files.
 
 on:
   push:
